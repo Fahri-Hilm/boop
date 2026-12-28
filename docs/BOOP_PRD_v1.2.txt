@@ -1,0 +1,678 @@
+boop
+PRODUCT REQUIREMENTS DOCUMENT (PRD)
+Versi 1.2 — 28 Desember 2026
+Status: Draft spesifikasi produk
+Credit: FJ_Dev
+Judul jendela: boop — by FJ_Dev
+
+============================================================
+1. RINGKASAN PRODUK
+============================================================
+
+Nama produk:
+boop
+
+Deskripsi:
+boop adalah aplikasi desktop native untuk Windows yang menampilkan karakter 2D/animasi transparan di atas desktop atau game. Karakter bereaksi terhadap aktivitas keyboard, mouse, jendela aplikasi, audio mikrofon, dan sinyal lain yang tersedia secara sah dari sisi komputer pengguna.
+
+Gaya karakter:
+- Gaya kartun Ghibli: garis lembut, warna hangat, dan bayangan halus.
+- Karakter awal adalah gambar ulang avatar FJ_Dev dengan topi, hoodie putih, kalung emas, dan tato leher.
+- Karakter menghadap kamera dan duduk di meja kayu hangat dengan keyboard dan mouse bergaya Ghibli.
+- Tangan menekan keyboard saat ada ketikan, dan tangan beserta mouse bergeser mengikuti gerakan kursor.
+- Setelah lama tanpa input, karakter mengantuk lalu tertidur, dan bangun saat ada input atau suara.
+- Menu pengaturan memakai tema hangat dan lembut yang senada.
+
+Fokus penggunaan awal:
+- Streaming menggunakan TikTok Live Studio versi modifikasi berbasis Rust.
+- Game open.mp / SA-MP dari sisi client.
+- Overlay transparan yang dapat ditangkap oleh software streaming.
+
+Bentuk produk:
+- Aplikasi Windows standalone.
+- Core aplikasi ditulis dengan Rust.
+- Tidak membutuhkan integrasi langsung ke source code TikTok Live Studio.
+- Tidak membutuhkan akses server, gamemode, atau callback server open.mp.
+- Dirancang modular agar fitur dan karakter dapat ditambahkan bertahap.
+
+Visi:
+Membuat desktop character engine yang terasa hidup, responsif, fleksibel, dan jauh lebih kaya interaksi dibanding overlay pet sederhana, tanpa membebani komputer secara berlebihan.
+
+Prinsip utama:
+1. Performance first.
+2. Native Windows, bukan web overlay berbasis browser sebagai fondasi utama.
+3. Event-driven: proses hanya ketika ada aktivitas atau perubahan yang relevan.
+4. Modular: fitur dapat dinyalakan atau dimatikan secara terpisah.
+5. Deteksi harus jujur: bedakan kejadian yang benar-benar diketahui dari aktivitas yang hanya diperkirakan.
+6. Privasi: audio dan input diproses lokal, tanpa merekam atau mengirim data pribadi.
+7. Tidak mengejar banyak fitur dengan mengorbankan stabilitas.
+
+============================================================
+2. TUJUAN DAN NON-TUJUAN
+============================================================
+
+Tujuan:
+- Menampilkan karakter transparan di desktop/game.
+- Membuat karakter bereaksi terhadap keyboard dan mouse.
+- Membuat karakter memiliki animasi idle dan aktivitas.
+- Menyediakan audio-reactive mouth movement berdasarkan mikrofon pilihan pengguna.
+- Memberikan estimasi aktivitas game seperti aiming atau combat jika pola input mendukung.
+- Menyediakan pengaturan karakter, animasi, sensitivitas, dan performa.
+- Bekerja sebagai overlay yang dapat ditangkap TikTok Live Studio.
+- Tetap ringan ketika idle dan saat streaming.
+
+Bukan tujuan pada versi awal:
+- Mengakses atau mengubah memori proses game.
+- Melakukan DLL injection atau code injection ke game.
+- Mengakses server open.mp, gamemode, atau callback server.
+- Mengklaim dapat mengetahui hit, kill, death, reload, atau kemenangan tanpa sumber event yang valid.
+- Melakukan speech recognition atau mentranskripsikan percakapan.
+- Menjadi software streaming atau menggantikan TikTok Live Studio.
+- Menyediakan marketplace/cloud sync pada tahap awal.
+
+============================================================
+3. TARGET PENGGUNA DAN SKENARIO
+============================================================
+
+Target pengguna awal:
+- Streamer game PC.
+- Pemain open.mp / SA-MP.
+- Pengguna TikTok Live Studio atau software streaming lain yang dapat menangkap overlay transparan.
+- Pengguna yang ingin karakter desktop interaktif dan dapat dikustomisasi.
+
+Skenario utama:
+A. Pengguna membuka boop dan memilih karakter.
+B. Pengguna menempatkan karakter di layar dan mengatur ukuran/posisi.
+C. Pengguna mengaktifkan input keyboard dan mouse.
+D. Pengguna memilih mikrofon pada pengaturan audio.
+E. Karakter bereaksi saat pengguna mengetik, menggerakkan mouse, berbicara, atau melakukan pola input tertentu.
+F. Pengguna menambahkan overlay ke TikTok Live Studio melalui metode capture yang kompatibel.
+G. Pengguna mengatur sensitivitas dan performa tanpa harus menutup game.
+
+============================================================
+4. RUANG LINGKUP FITUR DAN PRIORITAS
+============================================================
+
+Prioritas P0 — Fondasi wajib:
+1. Transparent Character Display
+   - Menampilkan sprite/karakter dengan latar transparan.
+   - Posisi, ukuran, skala, dan opacity dapat diatur.
+   - Jendela overlay dapat berada di atas aplikasi lain.
+   - Mode click-through agar overlay tidak menghalangi input game.
+   - Opsi mengunci posisi karakter.
+
+2. Input Tracking
+   - Memantau aktivitas keyboard dan mouse melalui mekanisme Windows yang sesuai.
+   - Mendeteksi aktivitas input tanpa menyimpan isi ketikan.
+   - Memetakan aktivitas ke event internal, misalnya keyboard_active dan mouse_active.
+   - Memiliki opsi enable/disable serta pengecualian aplikasi jika diperlukan.
+
+3. Animation Engine
+   - Mendukung state idle dan aktivitas dasar.
+   - Mendukung transisi animasi yang halus.
+   - Menggunakan sprite atlas/cache jika sesuai.
+   - Tidak merender terus-menerus ketika tidak ada perubahan visual.
+
+4. Overlay Window
+   - Always-on-top.
+   - Transparansi.
+   - Click-through yang dapat diubah.
+   - Multi-monitor awareness.
+   - Pengaturan posisi dan ukuran.
+   - Uji kompatibilitas dengan capture TikTok Live Studio.
+
+5. Settings
+   - Pengaturan karakter.
+   - Pengaturan input.
+   - Pengaturan overlay.
+   - Pengaturan performa.
+   - Penyimpanan konfigurasi lokal.
+
+Prioritas P1 — Reaktivitas dan pengalaman utama:
+6. Audio Reactive Character / Microphone System
+   - Pengguna dapat memilih perangkat mikrofon dari daftar perangkat input Windows.
+   - Menampilkan indikator level input secara real-time.
+   - Dapat mengganti perangkat tanpa restart aplikasi.
+   - Memiliki tombol mute/disable audio processing.
+   - Memiliki pengaturan sensitivitas.
+   - Memiliki noise gate/threshold agar suara latar kecil tidak memicu animasi.
+   - Memiliki smoothing agar gerakan mulut tidak bergetar.
+   - Memiliki pengaturan kecepatan dan rentang bukaan mulut.
+   - Audio diproses lokal dan tidak disimpan.
+   - Tidak melakukan speech recognition atau transkripsi.
+
+   Perilaku mulut:
+   - Tidak ada suara: mulut tertutup.
+   - Suara pelan di atas threshold: mulut sedikit terbuka.
+   - Suara normal: mulut bergerak mengikuti envelope volume.
+   - Suara keras: mulut terbuka lebih lebar.
+   - Ketika input audio terputus: kembali ke kondisi aman/mulut tertutup.
+
+   Catatan batasan:
+   - Versi ini adalah volume-based mouth animation, bukan lip-sync fonem.
+   - Sistem mengetahui intensitas suara, bukan kata atau bentuk fonem yang diucapkan.
+   - Deteksi tertawa/teriak sebagai kategori emosi tidak dijanjikan pada versi awal. Efek ekspresif dapat dibuat berdasarkan level dan durasi suara, tetapi harus diberi label sebagai heuristik.
+
+   Rancangan teknis:
+   - Gunakan Windows Audio Session API (WASAPI) atau library Rust yang membungkus API audio Windows secara andal.
+   - Ambil sampel audio dari perangkat yang dipilih.
+   - Hitung level audio seperti RMS/peak dalam window pendek.
+   - Terapkan noise gate, smoothing/envelope follower, dan mapping ke parameter mouth_open.
+   - Pisahkan audio capture dari rendering agar gangguan audio tidak menghentikan overlay.
+   - Tangani device unplug, device berubah, permission/error, dan format audio yang berbeda.
+
+   UI Audio Settings:
+   - Device dropdown: daftar mikrofon yang tersedia.
+   - Tombol refresh device.
+   - Input level meter.
+   - Test/preview animasi mulut.
+   - Sensitivity slider.
+   - Noise threshold slider.
+   - Mouth response/smoothing slider.
+   - Enable microphone reaction toggle.
+   - Mute/disable toggle.
+
+7. Game Window Detection
+   - Mendeteksi jendela game aktif melalui informasi jendela Windows.
+   - Mengetahui apakah game sedang foreground.
+   - Tidak membaca memori internal game.
+
+8. Activity / Combat Estimation
+   - Mengestimasi aktivitas berdasarkan kombinasi input lokal dan status jendela.
+   - State yang mungkin: Idle, Active, Aiming Suspected, Shooting Suspected, Combat Suspected.
+   - Menggunakan confidence score, debounce, durasi minimum, dan cooldown.
+   - Menyediakan sensitivitas dan opsi mematikan fitur.
+   - UI atau dokumentasi harus menggunakan istilah "suspected"/"estimated" untuk event yang tidak terkonfirmasi.
+
+   Batasan khusus open.mp / SA-MP:
+   - Pengguna hanya memiliki akses client, bukan server/gamemode/callback.
+   - Klik mouse atau pola input tidak membuktikan tembakan benar-benar terjadi.
+   - boop tidak dapat memastikan hit, kill, death, reload, atau kemenangan tanpa sumber event tepercaya.
+   - Jangan menggunakan memory reading, injection, atau teknik yang berisiko terhadap integritas game/anti-cheat.
+   - Bila kelak ada API/telemetry resmi dan aman, integrasi dapat dipertimbangkan sebagai modul terpisah.
+
+9. Driving Mode
+   - Estimasi aktivitas berkendara dari pola input yang dapat diamati.
+   - Harus dianggap heuristik kecuali ada sumber data yang terkonfirmasi.
+   - Dapat memicu animasi karakter yang sesuai.
+
+10. Hotkeys
+   - Toggle overlay.
+   - Toggle click-through.
+   - Toggle microphone reaction.
+   - Ganti state/animasi tertentu.
+   - Hotkey dapat dikonfigurasi dan memiliki konflik handling.
+
+11. Character Personality / Combo
+   - Kombinasi event menjadi perilaku yang lebih ekspresif.
+   - Contoh: aktivitas input berulang memicu animasi khusus.
+   - Semua perilaku harus memiliki batas frekuensi agar tidak mengganggu.
+
+Prioritas P2 — Kustomisasi dan ekosistem:
+12. Character Manager
+   - Memilih dan mengelola beberapa karakter.
+   - Mengimpor paket karakter dengan format yang ditentukan.
+   - Validasi file aset sebelum dimuat.
+
+13. Skins, Outfits, Accessories
+   - Lapisan visual yang dapat dikombinasikan.
+   - Sistem kompatibilitas antar-layer.
+   - Fallback jika aset tidak tersedia.
+
+14. Animation Studio
+   - Mengelola state dan klip animasi.
+   - Preview animasi.
+   - Pengaturan frame rate/durasi.
+   - Timeline/editor dapat dimuat hanya saat dibutuhkan.
+
+15. Behavior Studio
+   - Menghubungkan event ke animasi.
+   - Mengatur prioritas, durasi, cooldown, dan transisi.
+   - Mencegah dua state yang saling bertentangan berjalan bersamaan.
+
+16. Multi-character / Multi-pet
+   - Beberapa karakter dalam satu desktop.
+   - Harus dibatasi dan diuji dampak CPU/GPU/RAM.
+
+17. Plugin / Event API
+   - API lokal terdokumentasi.
+   - Plugin berjalan dengan permission dan batasan jelas.
+   - Komunikasi lokal dapat menggunakan named pipes atau mekanisme IPC Windows.
+   - Validasi pesan dan versi protokol.
+
+18. Secret Animations
+   - Animasi tersembunyi berdasarkan kombinasi event tertentu.
+   - Tidak boleh mengganggu input atau performa.
+
+============================================================
+5. ARSITEKTUR SISTEM
+============================================================
+
+Arsitektur konseptual:
+
+[Windows Input Layer]
+  - Keyboard input events
+  - Mouse input events
+  - Foreground/window events
+  - Microphone capture (WASAPI)
+
+          |
+          v
+
+[Event Processing Layer]
+  - Event queue
+  - Filtering
+  - Debounce
+  - Thresholding
+  - State estimation
+  - Confidence score
+
+          |
+          v
+
+[Behavior Engine]
+  - State machine
+  - Priority rules
+  - Cooldowns
+  - Behavior mapping
+
+          |
+          v
+
+[Animation Engine]
+  - Animation state
+  - Frame selection
+  - Transition/blending
+  - Mouth-open parameter
+
+          |
+          v
+
+[Rendering Engine]
+  - Transparent native window
+  - Sprite rendering
+  - Frame scheduling
+  - Click-through / topmost
+
+          |
+          v
+
+[Desktop / Streaming Capture]
+
+[Settings & Asset Layer]
+  - Local configuration
+  - Character assets
+  - Animation definitions
+  - Audio/input settings
+
+Prinsip pemisahan:
+- Audio capture tidak boleh memblokir render loop.
+- Input capture tidak boleh menyimpan raw keystrokes.
+- Behavior engine menerima event yang sudah dinormalisasi.
+- Animation engine tidak bergantung langsung pada API Windows.
+- Renderer tidak menjalankan logika deteksi game.
+- Settings dan asset loading tidak boleh membebani jalur real-time.
+
+============================================================
+6. PILIHAN TEKNOLOGI
+============================================================
+
+Fondasi:
+- Bahasa: Rust.
+- Platform awal: Windows 10/11 64-bit.
+- Integrasi OS: Windows API / Win32.
+- Audio: WASAPI melalui Windows API atau crate Rust yang telah dievaluasi.
+- Input: Raw Input dan/atau mekanisme input Windows yang sesuai kebutuhan.
+- Window: native Win32 window.
+- Rendering: evaluasi Direct2D/DirectComposition atau pendekatan native lain.
+- UI pengaturan: egui dapat dipertimbangkan untuk UI konfigurasi/editor.
+- Konfigurasi: TOML atau format lokal tervalidasi.
+- Logging: tracing dengan level log yang dapat diatur.
+- IPC: Windows named pipes bila dibutuhkan.
+
+Catatan keputusan teknologi:
+- Rust tidak otomatis menjamin aplikasi ringan.
+- Pemilihan renderer harus diuji terhadap transparansi, click-through, multi-monitor, dan capture TikTok Live Studio.
+- Jangan mengunci teknologi sebelum prototype kompatibilitas overlay berhasil.
+- Hindari dependency besar jika fungsi dapat dilakukan secara sederhana dan aman.
+
+============================================================
+7. PERSYARATAN PERFORMA
+============================================================
+
+Target awal berikut adalah sasaran desain, bukan hasil benchmark atau janji:
+- RAM idle: sasaran awal 5–20 MB untuk core sederhana; harus diukur pada build nyata.
+- CPU idle: mendekati 0% ketika tidak ada event atau animasi.
+- Animasi: target hingga 60 FPS bila diperlukan dan perangkat mendukung.
+- Saat idle: rendering berhenti atau turun ke frekuensi sangat rendah jika tidak ada perubahan.
+- Satu proses utama jika memungkinkan.
+- Tidak membuat thread atau polling loop tanpa alasan yang jelas.
+
+Strategi optimasi:
+- Event-driven processing.
+- Adaptive frame scheduling.
+- Render hanya ketika frame/state berubah.
+- Cache sprite dan aset yang sering digunakan.
+- Hindari alokasi berulang pada jalur real-time.
+- Batasi jumlah thread.
+- Pisahkan pekerjaan berat dari UI/render thread.
+- Berikan mode hemat performa.
+- Ukur CPU, RAM, GPU, frame time, dan audio latency.
+- Lakukan profiling pada kondisi idle, animasi, audio aktif, game aktif, dan streaming aktif.
+
+Kriteria kelulusan performa:
+- Tidak ada lonjakan CPU terus-menerus saat idle.
+- Audio processing tidak menimbulkan stutter pada animasi.
+- Overlay tidak menyebabkan penurunan performa game/streaming yang tidak dapat diterima.
+- Penggunaan resource dicatat pada perangkat uji yang disebutkan.
+- Klaim "ultra ringan" hanya boleh dipakai setelah hasil benchmark mendukungnya.
+
+============================================================
+8. PRIVASI DAN KEAMANAN
+============================================================
+
+- Audio mikrofon diproses lokal.
+- Audio tidak direkam, disimpan, atau dikirim ke internet.
+- Tidak ada speech-to-text pada versi awal.
+- Tidak menyimpan isi ketikan keyboard.
+- Input hanya diproses menjadi event perilaku, misalnya keyboard_active.
+- Sediakan kontrol untuk menonaktifkan input tracking dan microphone capture.
+- Tampilkan indikator saat microphone reaction aktif.
+- Tidak melakukan DLL injection atau memory injection ke game.
+- Tidak mengakses kredensial, chat privat, atau data sensitif.
+- Konfigurasi dan plugin lokal harus divalidasi.
+- IPC harus memvalidasi format, ukuran, dan versi pesan.
+- Jika ada crash pada audio/input module, overlay harus dapat pulih atau menonaktifkan modul tanpa crash total.
+
+============================================================
+9. PENGALAMAN PENGGUNA DAN MENU
+============================================================
+
+Menu utama yang direncanakan:
+
+1. Dashboard
+   - Status overlay.
+   - Karakter aktif.
+   - Status input.
+   - Status mikrofon.
+   - Ringkasan penggunaan resource.
+   - Tombol cepat enable/disable.
+
+2. Character Studio
+   - Pilih karakter.
+   - Atur ukuran, posisi, opacity.
+   - Pilih skin/accessory bila tersedia.
+
+3. Animation Studio
+   - Daftar animasi.
+   - Preview.
+   - Pengaturan frame/durasi.
+   - Pengelolaan state.
+
+4. Behavior Studio
+   - Mapping event ke animasi.
+   - Prioritas state.
+   - Cooldown dan durasi.
+
+5. Audio Settings
+   - Pilih mikrofon.
+   - Refresh daftar device.
+   - Level meter.
+   - Sensitivitas.
+   - Noise threshold.
+   - Smoothing/response.
+   - Preview mulut.
+   - Enable/mute.
+
+6. Input & Game Settings
+   - Keyboard/mouse tracking.
+   - Game window detection.
+   - Sensitivitas estimasi aktivitas.
+   - Hotkeys.
+
+7. Overlay Settings
+   - Always-on-top.
+   - Click-through.
+   - Posisi/ukuran.
+   - Multi-monitor.
+   - Pengaturan capture.
+
+8. Performance Center
+   - CPU/RAM/GPU jika tersedia.
+   - FPS/frame time.
+   - Status audio/input.
+   - Mode hemat performa.
+   - Diagnostic log.
+
+Catatan:
+- Editor dan menu berat hanya aktif saat dibuka.
+- Overlay runtime harus tetap minimal dan terpisah dari editor.
+
+============================================================
+10. KOMPATIBILITAS STREAMING
+============================================================
+
+Target integrasi awal:
+- TikTok Live Studio versi modifikasi berbasis Rust yang digunakan pengguna.
+- Overlay ditampilkan sebagai jendela transparan native.
+- TikTok Live Studio harus dapat menangkap jendela/layar dengan transparansi yang benar.
+
+Pengujian wajib:
+- Transparansi alpha.
+- Tidak ada background hitam/putih yang tidak diinginkan.
+- Click-through tidak mengganggu game.
+- Always-on-top tidak menyebabkan masalah pada capture.
+- Posisi dan skala benar pada berbagai resolusi.
+- Multi-monitor.
+- Game fullscreen, borderless, dan windowed jika relevan.
+- Uji saat live/recording untuk mengukur overhead.
+
+Jangan mengasumsikan semua metode capture mempertahankan alpha. Validasi pada aplikasi dan konfigurasi streaming yang benar-benar digunakan.
+
+============================================================
+11. MODEL DETEKSI AKTIVITAS GAME
+============================================================
+
+Sistem harus membedakan tiga tingkat kepastian:
+
+A. Confirmed Input
+Contoh:
+- Ada input mouse.
+- Ada input keyboard.
+- Jendela game sedang foreground.
+
+B. Inferred Activity
+Contoh:
+- Aiming suspected.
+- Shooting suspected.
+- Combat suspected.
+- Driving suspected.
+
+C. Confirmed Game Event
+Hanya boleh digunakan jika ada sumber event game yang valid dan dapat dipercaya.
+Contoh event seperti hit/kill tidak boleh diklaim berdasarkan klik mouse saja.
+
+State awal yang diusulkan:
+- Idle
+- Active
+- Aiming Suspected
+- Shooting Suspected
+- Combat Suspected
+- Driving Suspected
+
+Aturan:
+- Gunakan confidence score.
+- Gunakan durasi minimum agar state tidak berkedip.
+- Gunakan cooldown untuk animasi yang berulang.
+- Prioritaskan state dengan aturan yang eksplisit.
+- Berikan fallback ke Idle.
+- Sediakan log diagnostik tanpa menyimpan data input sensitif.
+
+============================================================
+12. ROADMAP PENGEMBANGAN
+============================================================
+
+Phase 1 — Core Overlay Engine
+- Prototype jendela transparan.
+- Click-through dan always-on-top.
+- Renderer sprite dasar.
+- Input tracking dasar.
+- Idle/active animation.
+- Capture test dengan TikTok Live Studio.
+- Benchmark baseline.
+
+Phase 2 — Audio Reactive & Behavior
+- Daftar perangkat mikrofon.
+- WASAPI capture.
+- RMS/peak meter.
+- Noise gate dan smoothing.
+- Mouth animation.
+- Behavior/state machine.
+- Hotkeys.
+- Error recovery untuk perangkat audio.
+
+Phase 3 — Game Activity Estimation
+- Foreground game detection.
+- Input pattern processing.
+- Aiming/shooting/combat suspected.
+- Driving mode.
+- Confidence score dan cooldown.
+- Pengujian false positive.
+
+Phase 4 — Character Customization
+- Character manager.
+- Skin/accessories.
+- Animation Studio.
+- Behavior Studio.
+- Format paket aset.
+
+Phase 5 — Advanced Features & Release
+- Multi-character.
+- Plugin/event API.
+- Secret animations.
+- Installer/portable release.
+- Crash reporting lokal yang opt-in.
+- Dokumentasi dan benchmark final.
+
+Urutan ini dapat berubah berdasarkan hasil prototype dan risiko teknis. Jangan membangun editor kompleks sebelum core overlay terbukti stabil.
+
+============================================================
+13. KRITERIA PENERIMAAN
+============================================================
+
+Core overlay:
+- Aplikasi dapat dibuka dan ditutup dengan normal.
+- Karakter tampil dengan transparansi benar.
+- Overlay dapat dipindah dan diubah ukurannya.
+- Click-through dapat diaktifkan/nonaktifkan.
+- Overlay dapat ditangkap TikTok Live Studio pada konfigurasi target.
+
+Input:
+- Aktivitas keyboard/mouse memicu event yang sesuai.
+- Tidak ada isi ketikan yang disimpan.
+- Modul dapat dinonaktifkan.
+
+Audio:
+- Pengguna dapat melihat daftar perangkat mikrofon.
+- Pengguna dapat memilih perangkat tertentu.
+- Level meter bereaksi terhadap suara.
+- Penggantian device tidak memerlukan restart jika memungkinkan.
+- Mulut tertutup ketika tidak ada suara di atas threshold.
+- Mulut bergerak halus ketika pengguna berbicara.
+- Noise kecil tidak memicu animasi secara berlebihan.
+- Audio tidak direkam atau dikirim.
+- Kegagalan perangkat audio tidak membuat seluruh aplikasi crash.
+
+Behavior:
+- State berpindah secara stabil.
+- Tidak terjadi flicker akibat event singkat.
+- State inferred ditandai sebagai perkiraan.
+- Tidak ada klaim hit/kill tanpa event terkonfirmasi.
+
+Performa:
+- Idle tidak menghasilkan beban CPU terus-menerus.
+- Frame scheduling bekerja sesuai kebutuhan.
+- Tidak ada stutter yang berasal dari audio/input module.
+- Hasil benchmark disimpan bersama informasi spesifikasi perangkat uji.
+
+Stabilitas:
+- Aplikasi dapat berjalan bersama game dan streaming.
+- Perangkat audio yang dicabut dapat ditangani.
+- Error dicatat tanpa menyimpan data sensitif.
+- Pengaturan tersimpan dan dapat dipulihkan.
+
+============================================================
+14. RISIKO DAN MITIGASI
+============================================================
+
+Risiko: Transparansi tidak tertangkap dengan benar.
+Mitigasi: Prototype capture lebih awal dan uji metode window/display capture.
+
+Risiko: Overlay mengganggu klik game.
+Mitigasi: Implementasi click-through yang dapat diubah dan hotkey pemulihan.
+
+Risiko: False positive pada combat.
+Mitigasi: Confidence score, debounce, threshold, dan label suspected.
+
+Risiko: Audio device berubah atau terputus.
+Mitigasi: Device enumeration ulang, recovery, fallback mute, dan error state.
+
+Risiko: Noise mikrofon membuat mulut terus bergerak.
+Mitigasi: Noise gate, threshold, smoothing, dan kalibrasi sensitivitas.
+
+Risiko: Resource usage lebih tinggi dari perkiraan.
+Mitigasi: Benchmark sejak Phase 1, profiling, kurangi polling, dan render adaptif.
+
+Risiko: Konflik dengan anti-cheat atau integritas game.
+Mitigasi: Tidak menggunakan injection/memory reading; hanya memakai API Windows dan sumber event yang sah.
+
+Risiko: Kompleksitas fitur berkembang terlalu cepat.
+Mitigasi: Prioritas P0/P1/P2 dan acceptance criteria per modul.
+
+============================================================
+15. PRINSIP IMPLEMENTASI UNTUK CODING AGENT
+============================================================
+
+- Jangan membuat seluruh aplikasi sekaligus dari PRD ini.
+- Mulai dengan desain arsitektur rinci dan prototype risiko tertinggi.
+- Pecah pekerjaan menjadi modul kecil dengan interface yang jelas.
+- Setiap modul harus memiliki acceptance criteria dan pengujian.
+- Jangan menambahkan dependency tanpa alasan dan evaluasi ukuran/performa.
+- Jangan menggunakan polling agresif jika event-driven tersedia.
+- Jangan mengklaim performa sebelum benchmark.
+- Jangan membuat fitur deteksi game yang mengklaim kepastian palsu.
+- Audio processing harus lokal dan tidak menyimpan sampel.
+- Jangan menambahkan speech recognition tanpa persetujuan dan kebutuhan produk yang jelas.
+- Buat logging yang berguna tetapi bebas dari data sensitif.
+- Prioritaskan kompatibilitas Windows dan stabilitas overlay.
+- Setiap fitur harus dapat dinonaktifkan jika tidak digunakan.
+
+============================================================
+16. HAL YANG MASIH PERLU DIPUTUSKAN
+============================================================
+
+Keputusan produk/teknis yang perlu dibuat sebelum implementasi penuh:
+1. Format aset karakter awal: sprite sheet PNG, sequence PNG, atau format lain.
+2. Apakah versi pertama hanya mendukung satu karakter.
+3. Metode capture transparan yang paling stabil untuk TikTok Live Studio modifikasi.
+4. Renderer final setelah prototype Direct2D/DirectComposition atau alternatif diuji.
+5. Minimum versi Windows yang akan didukung.
+6. Apakah konfigurasi disimpan dalam TOML atau format lain.
+7. Apakah distribusi awal berupa portable EXE atau installer.
+8. Detail mapping animasi untuk keyboard, mouse, audio, dan game activity.
+
+============================================================
+17. DEFINISI SUKSES VERSI PERTAMA
+============================================================
+
+Versi pertama dianggap berhasil jika:
+- Overlay transparan tampil stabil di Windows.
+- Karakter memiliki idle dan reaksi input dasar.
+- Pengguna dapat memilih mikrofon dari pengaturan boop.
+- Mulut bergerak berdasarkan intensitas suara mikrofon dengan halus.
+- Overlay dapat ditangkap TikTok Live Studio yang menjadi target.
+- Aplikasi tetap ringan berdasarkan benchmark nyata.
+- Tidak menggunakan injection atau memory reading game.
+- Batas kemampuan deteksi aktivitas dijelaskan dengan jujur.
+
+Akhir dokumen.
