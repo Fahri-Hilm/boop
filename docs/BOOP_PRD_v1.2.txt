@@ -16,12 +16,12 @@ Deskripsi:
 boop adalah aplikasi desktop native untuk Windows yang menampilkan karakter 2D/animasi transparan di atas desktop atau game. Karakter bereaksi terhadap aktivitas keyboard, mouse, jendela aplikasi, audio mikrofon, dan sinyal lain yang tersedia secara sah dari sisi komputer pengguna.
 
 Gaya karakter:
-- Gaya kartun Ghibli: garis lembut, warna hangat, dan bayangan halus.
-- Karakter awal adalah gambar ulang avatar FJ_Dev dengan topi, hoodie putih, kalung emas, dan tato leher.
-- Karakter menghadap kamera dan duduk di meja kayu hangat dengan keyboard dan mouse bergaya Ghibli.
+- Ilustrasi kartun bersih dengan outline hitam tebal dan cel-shading halus.
+- Karakter FJ_Dev: topi hitam, hoodie off-white, kalung emas, tato leher, mata biru.
+- Karakter menghadap kamera dan duduk di meja kayu hangat dengan keyboard & mouse charcoal.
 - Tangan menekan keyboard saat ada ketikan, dan tangan beserta mouse bergeser mengikuti gerakan kursor.
 - Setelah lama tanpa input, karakter mengantuk lalu tertidur, dan bangun saat ada input atau suara.
-- Menu pengaturan memakai tema hangat dan lembut yang senada.
+- Menu pengaturan memakai tema charcoal gelap dengan teks off-white serta aksen kayu dan emas.
 
 Fokus penggunaan awal:
 - Streaming menggunakan TikTok Live Studio versi modifikasi berbasis Rust.
