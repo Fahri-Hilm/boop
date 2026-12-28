@@ -56,6 +56,8 @@ Definisi lengkapnya ada di [`character.toml`](../assets/characters/fj/character.
 
 Jendela pengaturan memakai tema gelap yang senada dengan karakter. Navigasi ada di sisi kiri, dan setiap kelompok pengaturan ditaruh dalam kartu. Aksen emas menandai bagian yang sedang aktif.
 
+<img src="images/ui_dasbor.png" alt="Jendela pengaturan" width="100%">
+
 ---
 
 [Kembali ke README](../README.md)

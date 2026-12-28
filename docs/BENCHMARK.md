@@ -1,49 +1,53 @@
 # Benchmark boop
 
-> Template pengujian performa — diisi setelah build Windows tersedia.
+Hasil pengukuran `boop.exe` versi 0.1.0 dari build GitHub Actions, dijalankan pada 28 Desember 2026.
 
 ## Perangkat uji
 
-| Item | Nilai |
-|------|--------|
-| OS | Windows 10/11 x64 |
-| CPU | |
-| RAM | |
-| GPU | |
-| Mikrofon | |
-| Resolusi layar | |
+| Komponen | Spesifikasi |
+|---|---|
+| Sistem operasi | Windows 10 (build 19045) 64-bit |
+| CPU | Intel Core i5-12500H, 16 thread |
+| RAM | 16 GB |
+| GPU | Intel Iris Xe dan NVIDIA GeForce RTX 3050 Laptop |
+| Layar | 1920×1080 |
+| Mikrofon | SteelSeries Sonar Microphone |
 
-## Skenario
+## Hasil
 
-1. **Idle** — overlay aktif, tanpa input, tanpa suara (5 menit)
-2. **Mengetik** — aktivitas keyboard kontinu (2 menit)
-3. **Mouse** — gerakan mouse aktif (2 menit)
-4. **Mikrofon** — bicara normal + noise gate aktif (2 menit)
-5. **Game + overlay** — open.mp / SA-MP windowed + overlay click-through (10 menit)
-6. **Streaming** — TikTok Live Studio menangkap overlay (rekaman 5 menit)
+Overlay berukuran 320 px dan jendela pengaturan ditutup. Setiap skenario diukur selama 15 detik.
 
-## Hasil (isi setelah pengujian)
+| Skenario | CPU (% satu core) | CPU (% total) | RAM (working set) | RAM privat |
+|---|---:|---:|---:|---:|
+| Diam, mikrofon mati | 0,15% | 0,010% | 16,6 MB | 4,6 MB |
+| Mikrofon aktif | 0,52% | 0,033% | 17,0 MB | 4,7 MB |
+| Animasi mengetik | 0,49% | 0,030% | 14,5 MB | 4,4 MB |
+| Animasi bicara | 0,42% | 0,026% | 14,5 MB | 4,5 MB |
+| Tidur | 0,09% | 0,005% | 14,5 MB | 4,4 MB |
 
-| Skenario | CPU rata-rata | RAM | GPU | Catatan |
-|----------|---------------|-----|-----|---------|
-| Idle | | | | |
-| Mengetik | | | | |
-| Mouse | | | | |
-| Mikrofon | | | | |
-| Game | | | | |
-| Streaming | | | | |
+CPU dihitung dari jumlah siklus proses. Saat jendela pengaturan terbuka, pemakaian RAM naik menjadi sekitar 26 MB.
 
-## Kriteria lulus (dari PRD)
+## Pengujian fungsi
 
-- Tanpa lonjakan CPU terus-menerus saat idle
-- Audio tidak membuat animasi stutter
-- Overlay tidak menurunkan performa game/streaming secara tidak wajar
+| Pengujian | Hasil |
+|---|---|
+| Overlay tampil transparan di atas desktop | Lulus |
+| Judul jendela `boop — by FJ_Dev` | Lulus |
+| Jendela pengaturan dibuka dan ditutup, semua tab tampil | Lulus |
+| Hotkey overlay, tembus klik, dan ganti animasi | Lulus |
+| Reaksi tangan terhadap keyboard | Lulus |
+| Reaksi tangan dan mouse terhadap gerakan kursor | Lulus |
+| Mikrofon terdeteksi dan bukaan mulut mengikuti level suara | Lulus |
+| Karakter tertidur setelah tidak ada aktivitas | Lulus |
+| Jendela overlay terdaftar sebagai jendela aplikasi untuk capture | Lulus |
 
-## Capture TikTok Studio Rust
+## Belum diuji
 
-- [ ] Transparansi alpha benar (tanpa kotak hitam)
-- [ ] Posisi/skala konsisten
-- [ ] Click-through tidak mengganggu game
+- Capture langsung di dalam TikTok Studio Rust. Jika latar overlay tertangkap hitam, gunakan **Latar belakang** chroma key di tab Overlay.
+- Pemakaian bersama game dan saat live streaming.
+- Setup multi-monitor.
+- Pencabutan mikrofon fisik saat aplikasi berjalan.
 
-Tanggal pengujian: _belum diuji_
-Oleh: FJ_Dev
+---
+
+[Kembali ke README](../README.md)

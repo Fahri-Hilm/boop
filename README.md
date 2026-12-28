@@ -60,6 +60,19 @@ Lihat setiap adegan secara detail di [docs/STORYBOARD.md](docs/STORYBOARD.md).
 
 Karakter digambar dengan gaya ilustrasi kartun bergaris tegas. Seluruh antarmuka memakai palet yang sama: charcoal gelap, off-white, cokelat kayu, dan aksen emas. Detailnya ada di [docs/CONCEPT_DESIGN.md](docs/CONCEPT_DESIGN.md).
 
+## Tampilan pengaturan
+
+<table>
+  <tr>
+    <td><img src="docs/images/ui_dasbor.png" alt="Dasbor"><br><sub>Dasbor</sub></td>
+    <td><img src="docs/images/ui_audio.png" alt="Audio"><br><sub>Audio</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/ui_overlay.png" alt="Overlay"><br><sub>Overlay</sub></td>
+    <td><img src="docs/images/ui_performa.png" alt="Performa"><br><sub>Performa</sub></td>
+  </tr>
+</table>
+
 ## Cara pakai
 
 1. Unduh `boop.exe` dari [halaman Releases](https://github.com/Fahri-Hilm/boop/releases/latest).
