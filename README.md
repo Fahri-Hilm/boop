@@ -136,6 +136,10 @@ More details in [docs/CONCEPT_DESIGN.md](docs/CONCEPT_DESIGN.md).
 5. Turn on click-through so the overlay doesn't block your game.
 6. For streaming, add the `boop — by FJ_Dev` window as a window capture source.
 
+### GitHub Packages
+
+boop is also published as a NuGet package on [GitHub Packages](https://github.com/Fahri-Hilm/boop/packages). The executable is stored at `tools/win-x64/boop.exe` inside the package.
+
 ### Default hotkeys
 
 | Hotkey | Action |

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>boop</id>
+    <version>$version$</version>
+    <title>boop</title>
+    <authors>FJ_Dev</authors>
+    <description>boop is a transparent desktop character overlay for Windows that types, moves the mouse, and talks along with you.</description>
+    <copyright>Copyright (c) FJ_Dev</copyright>
+    <license type="expression">MIT</license>
+    <projectUrl>https://fahri-hilm.github.io/boop/</projectUrl>
+    <icon>icon.png</icon>
+    <readme>PACKAGE.md</readme>
+    <tags>overlay desktop-pet windows streaming rust</tags>
+    <repository type="git" url="https://github.com/Fahri-Hilm/boop" commit="$commit$" />
+  </metadata>
+  <files>
+    <file src="boop.exe" target="tools/win-x64/boop.exe" />
+    <file src="icon.png" target="icon.png" />
+    <file src="PACKAGE.md" target="PACKAGE.md" />
+    <file src="LICENSE" target="LICENSE" />
+  </files>
+</package>

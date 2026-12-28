@@ -7,6 +7,10 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -28,3 +32,23 @@ jobs:
           name: boop-windows
           path: target/release/boop.exe
           if-no-files-found: error
+
+      - name: Publish package
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $dir = New-Item -ItemType Directory -Force pkg
+          Copy-Item target/release/boop.exe, LICENSE, packaging/PACKAGE.md, packaging/boop.nuspec $dir
+          Add-Type -AssemblyName System.Drawing
+          $src = [System.Drawing.Image]::FromFile((Resolve-Path assets/icon.png))
+          $icon = New-Object System.Drawing.Bitmap($src, 128, 128)
+          $icon.Save((Join-Path $dir 'icon.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+          $icon.Dispose(); $src.Dispose()
+          nuget pack pkg/boop.nuspec -OutputDirectory pkg -Properties "version=$version;commit=$env:GITHUB_SHA" -NoPackageAnalysis
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          nuget sources Add -Name github -Source "https://nuget.pkg.github.com/$env:GITHUB_REPOSITORY_OWNER/index.json" -Username $env:GITHUB_ACTOR -Password $env:GITHUB_TOKEN
+          nuget push "pkg/boop.$version.nupkg" -Source github -ApiKey $env:GITHUB_TOKEN -SkipDuplicate
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
