@@ -30,13 +30,13 @@ Karakter duduk di meja, bernapas pelan, dan berkedip secara acak. Ini keadaan da
 
 <img src="images/story_typing.png" alt="Mengetik" width="420">
 
-Setiap ketikan membuat tangan karakter menekan keyboard. Ketikan yang beruntun menghasilkan gerakan menekan yang berulang.
+Setiap ketikan membuat tangan karakter menekan keyboard. Ketikan yang beruntun menghasilkan gerakan menekan yang berulang. Saat W, A, S, atau D ditekan, jari yang sesuai bergerak sendiri dan tombolnya menyala.
 
 ## 03 · Mouse
 
 <img src="images/story_mouse.png" alt="Mouse" width="420">
 
-Tangan dan mouse bergeser mengikuti arah gerakan kursor, lalu kembali ke tengah saat mouse diam.
+Tangan dan mouse bergeser mengikuti arah gerakan kursor, lalu kembali ke tengah saat mouse diam. Klik kiri menekan jari telunjuk dengan cahaya emas, dan klik kanan menekan jari tengah dengan cahaya biru.
 
 ## 04 · Bicara
 

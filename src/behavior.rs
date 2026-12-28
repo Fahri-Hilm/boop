@@ -200,6 +200,14 @@ impl Behavior {
         self.time_in_state = 0.0;
     }
 
+    /// Wake immediately on a discrete action such as a mouse click.
+    pub fn wake(&mut self) {
+        self.idle_time = 0.0;
+        if matches!(self.state, State::Sleeping | State::Drowsy) {
+            self.enter(State::Idle);
+        }
+    }
+
     pub fn update(&mut self, dt: f32, signals: Signals) -> State {
         let dt = dt.max(0.0);
         let s = self.settings;

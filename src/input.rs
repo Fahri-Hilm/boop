@@ -1,4 +1,5 @@
-//! Raw Input capture. Only activity is observed; key codes are never read or stored.
+//! Raw Input capture. Only activity, the WASD keys and the left/right mouse buttons
+//! are observed. Nothing is stored or logged.
 
 use std::mem::size_of;
 
@@ -14,11 +15,49 @@ const USAGE_PAGE_GENERIC: u16 = 0x01;
 const USAGE_MOUSE: u16 = 0x02;
 const USAGE_KEYBOARD: u16 = 0x06;
 
+/// Buttons that drive an individual finger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Button {
+    MouseLeft,
+    MouseRight,
+    W,
+    A,
+    S,
+    D,
+}
+
+impl Button {
+    pub const ALL: [Button; 6] = [Button::MouseLeft, Button::MouseRight, Button::W, Button::A, Button::S, Button::D];
+    pub const MOUSE_MASK: u8 = 0b00_0011;
+    pub const KEY_MASK: u8 = 0b11_1100;
+
+    pub const fn bit(self) -> u8 {
+        1 << self as u8
+    }
+
+    fn from_vkey(vk: u16) -> Option<Button> {
+        match vk {
+            0x57 => Some(Button::W),
+            0x41 => Some(Button::A),
+            0x53 => Some(Button::S),
+            0x44 => Some(Button::D),
+            _ => None,
+        }
+    }
+}
+
+const RI_LEFT_DOWN: u16 = 0x0001;
+const RI_LEFT_UP: u16 = 0x0002;
+const RI_RIGHT_DOWN: u16 = 0x0004;
+const RI_RIGHT_UP: u16 = 0x0008;
+
 /// The only events this module emits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputEvent {
     KeyboardActivity,
     MouseMove { dx: i32, dy: i32 },
+    Button { button: Button, down: bool },
 }
 
 /// Accumulated input since the last frame.
@@ -28,6 +67,11 @@ pub struct InputBatch {
     pub dx: i32,
     pub dy: i32,
     pub moved: bool,
+    /// Buttons pressed during this frame.
+    pub pressed: u8,
+    /// Buttons currently held down.
+    pub held: u8,
+    pub buttons_changed: bool,
 }
 
 impl InputBatch {
@@ -39,11 +83,33 @@ impl InputBatch {
                 self.dy = self.dy.saturating_add(dy);
                 self.moved = true;
             }
+            InputEvent::Button { button, down } => {
+                let bit = button.bit();
+                if down {
+                    // Ignore keyboard auto-repeat.
+                    if self.held & bit == 0 {
+                        self.pressed |= bit;
+                        self.held |= bit;
+                        self.buttons_changed = true;
+                    }
+                } else if self.held & bit != 0 {
+                    self.held &= !bit;
+                    self.buttons_changed = true;
+                }
+            }
         }
     }
 
+    /// Take the frame's input while keeping the held buttons.
+    pub fn take(&mut self) -> InputBatch {
+        let held = self.held;
+        let out = std::mem::take(self);
+        self.held = held;
+        out
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.key_events == 0 && !self.moved
+        self.key_events == 0 && !self.moved && !self.buttons_changed
     }
 }
 
@@ -100,8 +166,8 @@ impl RawInput {
         self.mouse
     }
 
-    /// Translate a WM_INPUT message into a normalized event.
-    pub fn handle(&mut self, lparam: LPARAM) -> Option<InputEvent> {
+    /// Translate a WM_INPUT message into normalized events.
+    pub fn handle(&mut self, lparam: LPARAM, out: &mut InputBatch) {
         let mut raw: RAWINPUT = unsafe { std::mem::zeroed() };
         let mut size = size_of::<RAWINPUT>() as u32;
         let read = unsafe {
@@ -114,13 +180,18 @@ impl RawInput {
             )
         };
         if read == u32::MAX || read == 0 {
-            return None;
+            return;
         }
         match raw.header.dwType {
             RIM_TYPEKEYBOARD if self.keyboard => {
-                // Only the make/break flag is inspected.
-                let flags = unsafe { raw.data.keyboard.Flags } as u32;
-                (flags & RI_KEY_BREAK == 0).then_some(InputEvent::KeyboardActivity)
+                let kb = unsafe { raw.data.keyboard };
+                let down = kb.Flags as u32 & RI_KEY_BREAK == 0;
+                if let Some(button) = Button::from_vkey(kb.VKey) {
+                    out.push(InputEvent::Button { button, down });
+                }
+                if down {
+                    out.push(InputEvent::KeyboardActivity);
+                }
             }
             RIM_TYPEMOUSE if self.mouse => {
                 let m = unsafe { raw.data.mouse };
@@ -134,9 +205,22 @@ impl RawInput {
                 } else {
                     (m.lLastX, m.lLastY)
                 };
-                (dx != 0 || dy != 0).then_some(InputEvent::MouseMove { dx, dy })
+                if dx != 0 || dy != 0 {
+                    out.push(InputEvent::MouseMove { dx, dy });
+                }
+                let flags = unsafe { m.Anonymous.Anonymous.usButtonFlags };
+                for (flag, button, down) in [
+                    (RI_LEFT_DOWN, Button::MouseLeft, true),
+                    (RI_LEFT_UP, Button::MouseLeft, false),
+                    (RI_RIGHT_DOWN, Button::MouseRight, true),
+                    (RI_RIGHT_UP, Button::MouseRight, false),
+                ] {
+                    if flags & flag != 0 {
+                        out.push(InputEvent::Button { button, down });
+                    }
+                }
             }
-            _ => None,
+            _ => {}
         }
     }
 }
@@ -160,5 +244,20 @@ mod tests {
         b.push(InputEvent::MouseMove { dx: 1, dy: 1 });
         assert_eq!(b.key_events, 1);
         assert_eq!((b.dx, b.dy), (4, -1));
+    }
+
+    #[test]
+    fn buttons_track_press_and_hold() {
+        let mut b = InputBatch::default();
+        b.push(InputEvent::Button { button: Button::W, down: true });
+        let f = b.take();
+        assert_eq!((f.pressed, f.held), (Button::W.bit(), Button::W.bit()));
+        assert!(b.is_empty());
+        b.push(InputEvent::Button { button: Button::W, down: true });
+        assert!(b.is_empty());
+        b.push(InputEvent::Button { button: Button::W, down: false });
+        let f = b.take();
+        assert_eq!((f.pressed, f.held), (0, 0));
+        assert!(f.buttons_changed);
     }
 }

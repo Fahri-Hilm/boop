@@ -37,6 +37,8 @@ boop dibuat untuk streamer dan gamer yang ingin overlay hidup di desktop atau di
 | 🪟 | **Overlay transparan** | Selalu di atas, tembus klik, bisa digeser, dikunci, diubah ukuran dan transparansinya. Mendukung multi-monitor. |
 | ⌨️ | **Reaksi keyboard** | Tangan karakter menekan keyboard setiap kali kamu mengetik. |
 | 🖱️ | **Reaksi mouse** | Tangan dan mouse karakter ikut bergeser searah gerakan kursor. |
+| 👆 | **Klik mouse** | Jari telunjuk menekan saat klik kiri dan jari tengah saat klik kanan, disertai efek cahaya. |
+| 🎮 | **WASD** | Setiap tombol W, A, S, dan D menggerakkan jarinya sendiri dan menyalakan tombolnya di keyboard. |
 | 🎙️ | **Mulut reaktif suara** | Pilih mikrofonmu, lalu mulut bergerak mengikuti volume suara. Ada noise gate, sensitivitas, dan smoothing. |
 | 😴 | **Perilaku hidup** | Bernapas, berkedip, mengantuk, tidur, dan bangun sendiri. |
 | ⚙️ | **Pengaturan lengkap** | Dasbor, Karakter, Input & Hotkey, Audio, Overlay, dan Performa. |
@@ -133,7 +135,7 @@ flowchart LR
 ## Privasi
 
 - Audio mikrofon hanya dipakai untuk menghitung volume. Audio tidak direkam, disimpan, atau dikirim ke mana pun.
-- Keyboard hanya dibaca sebagai aktivitas. Isi ketikan tidak pernah disimpan.
+- Keyboard dibaca sebagai aktivitas. Hanya tombol WASD dan klik kiri/kanan mouse yang dibedakan untuk animasi jari, dan tidak ada ketikan yang disimpan atau dicatat.
 - Reaksi keyboard, mouse, dan mikrofon bisa dimatikan kapan saja.
 - boop tidak membaca memori game dan tidak melakukan injeksi ke proses lain.
 

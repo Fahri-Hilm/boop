@@ -93,6 +93,7 @@ fn animation_settings(c: &Config, mouse_range: f32) -> AnimationSettings {
         mouse_range,
         mouse_sensitivity: c.input.mouse_sensitivity,
         mode: c.character.animation_override,
+        click_effects: c.input.finger_clicks && c.input.click_effects,
     }
 }
 
@@ -535,13 +536,27 @@ impl App {
         let levels = self.levels();
         let voice = levels.mouth > 0;
 
+        let mut mask = 0u8;
+        if self.cfg.input.finger_clicks {
+            if self.cfg.input.keyboard_enabled {
+                mask |= input::Button::KEY_MASK;
+            }
+            if self.cfg.input.mouse_enabled {
+                mask |= input::Button::MOUSE_MASK;
+            }
+        }
+        let pressed = batch.pressed & mask;
+        let held = batch.held & mask;
+        if pressed != 0 {
+            self.behavior.wake();
+        }
         let state = self.behavior.update(dt, Signals { keyboard: keys > 0, mouse: mouse_moving, voice });
         let woke = self.behavior.take_woke();
         let (mx, my) = if mouse_moving || self.behavior.mouse_active() { (dx, dy) } else { (0.0, 0.0) };
         self.animator.update(
             dt,
             state,
-            AnimationInput { key_events: keys, mouse_dx: mx, mouse_dy: my, mouth: levels.mouth, woke },
+            AnimationInput { key_events: keys, mouse_dx: mx, mouse_dy: my, mouth: levels.mouth, woke, pressed, held },
         );
 
         self.draw();

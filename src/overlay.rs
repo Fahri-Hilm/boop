@@ -61,8 +61,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     match msg {
         WM_INPUT => {
             with_state(|s| {
-                if let Some(ev) = s.input.as_mut().and_then(|i| i.handle(lparam)) {
-                    s.batch.push(ev);
+                if let Some(i) = s.input.as_mut() {
+                    i.handle(lparam, &mut s.batch);
                 }
             });
             DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -437,7 +437,7 @@ impl Overlay {
     }
 
     pub fn take_input(&self) -> InputBatch {
-        with_state(|s| std::mem::take(&mut s.batch)).unwrap_or_default()
+        with_state(|s| s.batch.take()).unwrap_or_default()
     }
 
     pub fn has_input(&self) -> bool {
@@ -446,6 +446,12 @@ impl Overlay {
 
     pub fn configure_input(&self, keyboard: bool, mouse: bool) -> (bool, bool) {
         with_state(|s| {
+            if !keyboard {
+                s.batch.held &= !crate::input::Button::KEY_MASK;
+            }
+            if !mouse {
+                s.batch.held &= !crate::input::Button::MOUSE_MASK;
+            }
             s.input
                 .as_mut()
                 .map(|i| {
