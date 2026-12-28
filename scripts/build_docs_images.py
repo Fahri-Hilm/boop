@@ -46,6 +46,7 @@ def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleep=False):
     for f, down in (("finger_a", "finger_a_press"), ("finger_ws", "finger_s_press"), ("finger_d", "finger_d_press")):
         c.alpha_composite(L[down if press else f])
     c.alpha_composite(L["finger_space"])
+    c.alpha_composite(L["finger_shift_press" if press else "finger_shift"])
     c.alpha_composite(shifted(L["hand_mouse"], off))
     for f in ("finger_left", "finger_right"):
         c.alpha_composite(shifted(L[f], off))
@@ -118,11 +119,11 @@ for key, num, title, desc, ch, fx in scenes:
     k = 680 / 1024
     P = lambda x, y: (60 + x * k, 20 + y * k)
     if fx == "kb":
-        cx, cy = P(120, 800)
-        for dx, dy in ((-1, -0.2), (-0.8, -0.8), (-0.2, -1)):
+        cx, cy = P(904, 800)
+        for dx, dy in ((1, -0.2), (0.8, -0.8), (0.2, -1)):
             d.line([(cx + dx * 20, cy + dy * 20), (cx + dx * 48, cy + dy * 48)], fill=GOLD, width=5)
     if fx == "ms":
-        cx, cy = P(760, 1000)
+        cx, cy = P(264, 1000)
         d.line([(cx - 70, cy - 6), (cx + 70, cy - 6)], fill=GOLD, width=5)
         d.polygon([(cx - 86, cy - 6), (cx - 66, cy - 18), (cx - 66, cy + 6)], fill=GOLD)
         d.polygon([(cx + 86, cy - 6), (cx + 66, cy - 18), (cx + 66, cy + 6)], fill=GOLD)
@@ -166,7 +167,7 @@ exprs = [("Netral", compose()), ("Kedip", compose(eyes="eyes_closed")), ("Mengan
 for i, (n, ch) in enumerate(exprs):
     x, y = 760 + (i % 3) * 205, 110 + (i // 3) * 310
     d.rounded_rectangle([x, y, x + 190, y + 290], radius=16, fill=CARD, outline=WOOD, width=2)
-    face = ch.crop((362, 14, 672, 400)).resize((170, 212), Image.LANCZOS)
+    face = ch.crop((352, 14, 662, 400)).resize((170, 212), Image.LANCZOS)
     cs.alpha_composite(face, (x + 10, y + 14))
     d.text((x + 95, y + 258), n, font=font(20, "b"), fill=TEXT, anchor="mm")
 cs.convert("RGB").save(OUT / "concept_character_sheet.png", optimize=True)

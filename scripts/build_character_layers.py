@@ -251,7 +251,7 @@ sx = np.clip((XX - dx).astype(int), 0, N - 1)
 sleep = Image.fromarray(sa[sy, sx].astype(np.uint8), "RGBA")
 im, d, s = painter()
 for (x, y, z) in ((670, 150, 16), (700, 105, 22), (738, 52, 28)):
-    pts = [(x, y), (x + z, y), (x, y + z), (x + z, y + z)]
+    pts = [(x + z, y), (x, y), (x + z, y + z), (x, y + z)]
     stroke(d, s, pts, z * 0.34, (40, 30, 28, 255))
     stroke(d, s, pts, z * 0.18, (255, 226, 150, 255))
 sleep.alpha_composite(finish(im))
@@ -304,6 +304,10 @@ kr, kg, kb_ = kb_rgb[..., 0], kb_rgb[..., 1], kb_rgb[..., 2]
 tint = (kb_poly > 0) & (kb_ - kg > 0) & (kr - kg > 12)
 kb_rgb[..., 0][tint] = kg[tint] + 6
 kb_rgb[..., 2][tint] = kg[tint] + 4
+# Remove skin tones left on the keyboard's top rim.
+rim = (kb_poly > 0) & (YY < 834) & (XX < 470) & (kb_rgb[..., 0] - kb_rgb[..., 2] > 25)
+rim_ref = np.median(kb_rgb[825:828, 470:520].reshape(-1, 3), axis=0)
+kb_rgb[rim] = rim_ref
 keyboard = rgba(kb_rgb, kb_poly)
 
 # ---------------------------------------------------------------- mouse
@@ -364,9 +368,11 @@ def without(hand, masks):
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
-# A is on the viewer's left, D on the viewer's right, and W is nearest the viewer.
+# The whole scene is mirrored at the end so the character is right-handed.
+# In the final image D is on the viewer's left, A on the right and W below S.
 kb_fingers = {
-    "finger_a": ([(282, 790), (306, 790), (318, 820), (330, 860), (330, 890), (300, 890), (286, 850), (280, 815)], 790, 878),
+    "finger_shift": ([(224, 790), (264, 790), (270, 812), (282, 840), (290, 878), (250, 878), (232, 840), (226, 810)], 790, 870),
+    "finger_a": ([(264, 790), (306, 790), (318, 820), (330, 860), (330, 890), (300, 890), (290, 878), (282, 840), (270, 812)], 790, 878),
     "finger_ws": ([(306, 790), (352, 790), (362, 820), (372, 860), (372, 892), (334, 892), (330, 860), (318, 820)], 790, 880),
     "finger_d": ([(352, 790), (402, 790), (410, 820), (416, 850), (414, 872), (384, 872), (378, 840), (362, 810)], 790, 862),
 }
@@ -398,13 +404,15 @@ def reach(name, new_tip, darken=0.0):
 
 # Fingers rest slightly raised above the WASD keys and reach down onto them when pressed.
 kb_poses = {
-    "finger_a": reach("finger_a", 858),
-    "finger_a_press": reach("finger_a", 876, 0.12),
-    "finger_ws": reach("finger_ws", 860),
-    "finger_ws_press": reach("finger_ws", 895, 0.12),
-    "finger_s_press": reach("finger_ws", 876, 0.12),
-    "finger_d": reach("finger_d", 858),
-    "finger_d_press": reach("finger_d", 876, 0.12),
+    "finger_shift": reach("finger_shift", 846),
+    "finger_shift_press": reach("finger_shift", 858, 0.12),
+    "finger_a": reach("finger_a", 857),
+    "finger_a_press": reach("finger_a", 872, 0.12),
+    "finger_ws": reach("finger_ws", 859),
+    "finger_ws_press": reach("finger_ws", 891, 0.12),
+    "finger_s_press": reach("finger_ws", 872, 0.12),
+    "finger_d": reach("finger_d", 857),
+    "finger_d_press": reach("finger_d", 872, 0.12),
 }
 fingers.update(kb_poses)
 
@@ -414,38 +422,36 @@ thumb_outline = [(398, 772), (412, 772), (424, 784), (432, 794), (434, 806), (44
 thumb_rest, _, thumb_mask = split_finger(hand_keyboard, thumb_outline, 772, 834)
 kb_fingers["finger_space"] = (thumb_outline, 772, 834)
 fingers["finger_space"] = thumb_rest
-fingers["finger_space_press"] = reach("finger_space", 850, 0.12)
+thumb_poses = {
+    "finger_space": reach("finger_space", 840),
+    "finger_space_press": reach("finger_space", 848, 0.12),
+}
+fingers.update(thumb_poses)
 kb_masks.append(thumb_mask)
 
 full_kb, full_ms = hand_keyboard, hand_mouse
 hand_keyboard = without(full_kb, kb_masks)
-# Raise the little finger to match the other resting fingers.
-hk = np.asarray(hand_keyboard).astype(np.float32)
-pinky = (XX < 300) & (YY > 800)
-psy = np.clip(np.round(800 + (YY - 800) * 1.25).astype(int), 0, N - 1)
-hk[pinky] = hk[psy, XX][pinky]
-hand_keyboard = Image.fromarray(hk.astype(np.uint8), "RGBA")
 hand_mouse = without(full_ms, ms_masks)
 # The generic typing pose bends the remaining fingers only.
 hk = np.asarray(hand_keyboard).astype(np.float32)
 hand_keyboard_press = Image.fromarray(hk[py, XX].astype(np.uint8), "RGBA")
 
 # ---------------------------------------------------------------- keyboard layout
-# A standard QWERTY layout seen from the front of the character: the space row is
-# nearest the character and the number row is nearest the viewer.
+# A standard QWERTY layout turned to face the character.
 from PIL import ImageFont
 
-LAYOUT = [
-    [("CTRL", 1.25), ("WIN", 1.25), ("ALT", 1.25), ("SPACE", 6.25), ("ALT", 1.25), ("FN", 1.25), ("MENU", 1.25), ("CTRL", 1.25)],
-    [("SHIFT", 2.25)] + [(c, 1) for c in "ZXCVBNM,./"] + [("SHIFT", 2.75)],
-    [("CAPS", 1.75)] + [(c, 1) for c in "ASDFGHJKL;'"] + [("ENTER", 2.25)],
-    [("TAB", 1.5)] + [(c, 1) for c in "QWERTYUIOP[]"] + [("\\", 1.5)],
+QWERTY = [
     [(c, 1) for c in "`1234567890-="] + [("BKSP", 2)],
+    [("TAB", 1.5)] + [(c, 1) for c in "QWERTYUIOP[]"] + [("\\", 1.5)],
+    [("CAPS", 1.75)] + [(c, 1) for c in "ASDFGHJKL;'"] + [("ENTER", 2.25)],
+    [("SHIFT", 2.25)] + [(c, 1) for c in "ZXCVBNM,./"] + [("SHIFT", 2.75)],
+    [("CTRL", 1.25), ("WIN", 1.25), ("ALT", 1.25), ("SPACE", 6.25), ("ALT", 1.25), ("FN", 1.25), ("MENU", 1.25), ("CTRL", 1.25)],
 ]
+# Laid out before mirroring; the final image shows the layout facing the character.
+LAYOUT = list(reversed(QWERTY))
 UNIT = 44.0
-ROW_H = 19.0
-TOP = 833.0
-# A sits under the left finger of the group.
+ROW_H = 18.5
+TOP = 830.0
 ORIGIN_X = 316 - (1.75 + 0.5) * UNIT
 KB_LEFT, KB_RIGHT = 160, 660
 
@@ -468,25 +474,30 @@ def load_font(px):
         return ImageFont.load_default()
 
 
-small_font, mid_font = load_font(9), load_font(13)
+small_font, mid_font = load_font(8), load_font(11)
 
 
-def draw_key(d, s, label, quad, lit=False, accent=False):
+def draw_key(d, s, label, quad, lit=False):
+    """Every key shares one size and style; only the pressed key is lit."""
     q = [(x * s, y * s) for x, y in quad]
     side = [(x, y + 2.5 * s) for x, y in q]
     d.polygon(side, fill=(170, 116, 28, 255) if lit else (26, 26, 30, 255))
     d.polygon(q, fill=(255, 214, 96, 255) if lit else (70, 68, 72, 255), outline=(22, 20, 22, 255), width=int(1.2 * s))
     cx = sum(p[0] for p in quad) / 4
-    cy = sum(p[1] for p in quad) / 4
+    cy = min(sum(p[1] for p in quad) / 4, quad[0][1] + ROW_H / 2 - 1.2)
     if label:
-        ink = (58, 36, 12, 255) if lit else (232, 192, 90, 255) if accent else (150, 146, 142, 255)
-        f = mid_font if accent and len(label) == 1 else small_font
-        d.text((cx * s, (cy + (1.5 if accent else 0)) * s), label, font=f, fill=ink, anchor="mm")
+        ink = (58, 36, 12, 255) if lit else (168, 164, 160, 255)
+        f = mid_font if len(label) == 1 else small_font
+        # Pre-flip labels so they read correctly after the scene is mirrored.
+        tile = Image.new("RGBA", (80 * s, 24 * s), (0, 0, 0, 0))
+        ImageDraw.Draw(tile).text((40 * s, 12 * s), label, font=f, fill=ink, anchor="mm")
+        tile = tile.transpose(Image.FLIP_LEFT_RIGHT)
+        d._image.alpha_composite(tile, (int((cx - 40) * s), int((cy - 12) * s)))
 
 
 board, bd, bs = painter()
 # Cover the old keys with a clean keyboard bed.
-bed = [(214, 832), (640, 836), (664, 930), (166, 924)]
+bed = [(212, 828), (642, 830), (664, 930), (166, 924)]
 bd.polygon([(x * bs, y * bs) for x, y in bed], fill=(40, 40, 44, 255))
 keys = {}
 for r, row in enumerate(LAYOUT):
@@ -497,13 +508,18 @@ for r, row in enumerate(LAYOUT):
         x = x1
         if i == 0:
             x0 = KB_LEFT
+        # Let the last visible key run to the edge instead of leaving a sliver.
+        if x1 > KB_RIGHT - 0.9 * UNIT:
+            x1 = KB_RIGHT
+            x = KB_RIGHT
         # Clip keys that run past the keyboard edges.
         cx0, cx1 = max(x0, KB_LEFT), min(x1, KB_RIGHT)
         if cx1 - cx0 < 8:
             continue
-        quad = key_quad(cx0, cx1, y0, y0 + ROW_H)
-        accent = label in ("W", "A", "S", "D", "SPACE")
-        draw_key(bd, bs, label if cx1 - cx0 > 20 else "", quad, accent=accent)
+        y1 = 934 if r == len(LAYOUT) - 1 else y0 + ROW_H
+        quad = key_quad(cx0, cx1, y0, y1)
+        accent = label in ("W", "A", "S", "D", "SPACE") or (label == "SHIFT" and i == 0)
+        draw_key(bd, bs, label if cx1 - cx0 > 20 else "", quad)
         if accent:
             keys[label.lower()] = quad
 board = finish(board)
@@ -513,8 +529,10 @@ ba[..., 3] = (ba[..., 3] * bed_mask).astype(np.uint8)
 keyboard.alpha_composite(Image.fromarray(ba, "RGBA"))
 for name, quad in keys.items():
     im, d, s = painter()
-    draw_key(d, s, name.upper(), quad, lit=True, accent=True)
-    fingers[f"key_{name}_lit"] = finish(im)
+    draw_key(d, s, name.upper(), quad, lit=True)
+    lit_key = np.asarray(finish(im)).copy()
+    lit_key[..., 3] = (lit_key[..., 3] * bed_mask).astype(np.uint8)
+    fingers[f"key_{name}_lit"] = Image.fromarray(lit_key, "RGBA")
 
 # ---------------------------------------------------------------- mouse button highlights
 def mouse_button(left, color):
@@ -537,6 +555,7 @@ layers = {
     "hand_keyboard": hand_keyboard, "hand_keyboard_press": hand_keyboard_press, "hand_mouse": hand_mouse,
     **fingers,
 }
+layers = {name: img.transpose(Image.FLIP_LEFT_RIGHT) for name, img in layers.items()}
 for name, img in layers.items():
     img.save(OUT / f"{name}.png", optimize=True)
 
@@ -561,7 +580,7 @@ def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleeping=False):
 
 
 if __name__ == "__main__":
-    head = compose().crop((352, 10, 682, 340)).resize((256, 256), Image.LANCZOS)
+    head = compose().crop((342, 10, 672, 340)).resize((256, 256), Image.LANCZOS)
     head.save(ROOT / "assets" / "icon.png")
     prev = ROOT / "art_src"
     prev.mkdir(exist_ok=True)

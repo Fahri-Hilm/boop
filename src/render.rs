@@ -56,9 +56,12 @@ enum Layer {
     FingerSpace,
     FingerSpacePress,
     KeySpace,
+    FingerShift,
+    FingerShiftPress,
+    KeyShift,
 }
 
-const LAYERS: [(Layer, &[u8]); 35] = [
+const LAYERS: [(Layer, &[u8]); 38] = [
     (Layer::Body, layer!("body")),
     (Layer::EyesOpen, layer!("eyes_open")),
     (Layer::EyesHalf, layer!("eyes_half")),
@@ -94,6 +97,9 @@ const LAYERS: [(Layer, &[u8]); 35] = [
     (Layer::FingerSpace, layer!("finger_space")),
     (Layer::FingerSpacePress, layer!("finger_space_press")),
     (Layer::KeySpace, layer!("key_space_lit")),
+    (Layer::FingerShift, layer!("finger_shift")),
+    (Layer::FingerShiftPress, layer!("finger_shift_press")),
+    (Layer::KeyShift, layer!("key_shift_lit")),
 ];
 
 /// Highlight sprite for each `Button`.
@@ -105,6 +111,7 @@ const LIT: [Layer; BUTTONS] = [
     Layer::KeyS,
     Layer::KeyD,
     Layer::KeySpace,
+    Layer::KeyShift,
 ];
 
 pub fn mouse_range() -> f32 {
@@ -521,6 +528,7 @@ impl Renderer {
         draw(middle, 0, 0);
         draw(pick(r.key_pressed || on(Button::D.bit()), Layer::FingerD, Layer::FingerDPress), 0, 0);
         draw(pick(on(Button::Space.bit()), Layer::FingerSpace, Layer::FingerSpacePress), 0, 0);
+        draw(pick(r.key_pressed || on(Button::Shift.bit()), Layer::FingerShift, Layer::FingerShiftPress), 0, 0);
         draw(Layer::HandMouse, r.mx, r.my);
         draw(pick(on(Button::MouseLeft.bit()), Layer::FingerLeft, Layer::FingerLeftPress), r.mx, r.my);
         draw(pick(on(Button::MouseRight.bit()), Layer::FingerRight, Layer::FingerRightPress), r.mx, r.my);

@@ -16,7 +16,7 @@ Ciri utama karakter:
 - Kalung emas
 - Tato di leher
 
-Karakter menghadap kamera dan duduk di belakang meja kayu, dengan satu tangan di keyboard dan satu tangan di mouse.
+Karakter menghadap kamera dan duduk di belakang meja kayu, dengan tangan kiri di keyboard dan tangan kanan di mouse. Susunan keyboard mengikuti sudut pandang karakter: spasi berada paling dekat dengan badan, D di sisi kiri layar, A di sisi kanan, dan W di bawah S.
 
 ## Palet warna
 
@@ -50,9 +50,10 @@ Setiap lapisan adalah PNG transparan 1024×1024 yang sejajar. Urutan gambar dari
 | `mouse`, `hand_mouse` | 1 | Bergerak bersama mengikuti kursor |
 | `hand_keyboard` | diam, menekan | Menekan saat ada ketikan |
 | `finger_left`, `finger_right` | diam, menekan | Telunjuk untuk klik kiri, jari tengah untuk klik kanan |
-| `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari yang menekan tombol A, W/S, dan D tepat di bawahnya |
+| `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari manis untuk A, jari tengah untuk W/S, dan telunjuk untuk D |
 | `key_w_lit` sampai `key_d_lit` | 4 | Tombol WASD yang menyala saat ditekan |
 | `finger_space`, `key_space_lit` | 3 | Jempol dan tombol spasi |
+| `finger_shift`, `key_shift_lit` | 3 | Kelingking dan tombol Shift |
 | `mouse_left_lit`, `mouse_right_lit` | 2 | Tombol mouse yang menyala saat diklik |
 
 Definisi lengkapnya ada di [`character.toml`](../assets/characters/fj/character.toml).

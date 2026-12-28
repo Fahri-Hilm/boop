@@ -1,4 +1,4 @@
-//! Raw Input capture. Only activity, the WASD and space keys and the left/right mouse buttons
+//! Raw Input capture. Only activity, the WASD, space and shift keys and the left/right mouse buttons
 //! are observed. Nothing is stored or logged.
 
 use std::mem::size_of;
@@ -26,9 +26,10 @@ pub enum Button {
     S,
     D,
     Space,
+    Shift,
 }
 
-pub const BUTTONS: usize = 7;
+pub const BUTTONS: usize = 8;
 
 impl Button {
     pub const ALL: [Button; BUTTONS] = [
@@ -39,9 +40,10 @@ impl Button {
         Button::S,
         Button::D,
         Button::Space,
+        Button::Shift,
     ];
-    pub const MOUSE_MASK: u8 = 0b000_0011;
-    pub const KEY_MASK: u8 = 0b111_1100;
+    pub const MOUSE_MASK: u8 = 0b0000_0011;
+    pub const KEY_MASK: u8 = 0b1111_1100;
 
     pub const fn bit(self) -> u8 {
         1 << self as u8
@@ -54,6 +56,8 @@ impl Button {
             0x53 => Some(Button::S),
             0x44 => Some(Button::D),
             0x20 => Some(Button::Space),
+            // VK_SHIFT, VK_LSHIFT and VK_RSHIFT.
+            0x10 | 0xA0 | 0xA1 => Some(Button::Shift),
             _ => None,
         }
     }
@@ -130,6 +134,7 @@ pub struct RawInput {
     keyboard: bool,
     mouse: bool,
     last_abs: Option<(i32, i32)>,
+    shifts: u8,
 }
 
 fn register(hwnd: HWND, usage: u16, enable: bool) -> bool {
@@ -149,6 +154,7 @@ impl RawInput {
             keyboard: false,
             mouse: false,
             last_abs: None,
+            shifts: 0,
         }
     }
 
@@ -156,6 +162,7 @@ impl RawInput {
         if keyboard != self.keyboard {
             if register(self.hwnd, USAGE_KEYBOARD, keyboard) {
                 self.keyboard = keyboard;
+                self.shifts = 0;
             } else {
                 tracing::warn!("keyboard raw input registration failed");
             }
@@ -199,7 +206,18 @@ impl RawInput {
                 let kb = unsafe { raw.data.keyboard };
                 let down = kb.Flags as u32 & RI_KEY_BREAK == 0;
                 if let Some(button) = Button::from_vkey(kb.VKey) {
-                    out.push(InputEvent::Button { button, down });
+                    if button == Button::Shift {
+                        // Both shift keys share one finger; release only when neither is down.
+                        let side = if kb.MakeCode == 0x36 || kb.VKey == 0xA1 { 2 } else { 1 };
+                        if down {
+                            self.shifts |= side;
+                        } else {
+                            self.shifts &= !side;
+                        }
+                        out.push(InputEvent::Button { button, down: self.shifts != 0 });
+                    } else {
+                        out.push(InputEvent::Button { button, down });
+                    }
                 }
                 if down {
                     out.push(InputEvent::KeyboardActivity);
@@ -271,5 +289,14 @@ mod tests {
         let f = b.take();
         assert_eq!((f.pressed, f.held), (0, 0));
         assert!(f.buttons_changed);
+    }
+
+    #[test]
+    fn shift_is_a_keyboard_button() {
+        for vk in [0x10, 0xA0, 0xA1] {
+            assert_eq!(Button::from_vkey(vk), Some(Button::Shift));
+        }
+        let keys = Button::ALL.iter().skip(2).fold(0, |m, b| m | b.bit());
+        assert_eq!(keys, Button::KEY_MASK);
     }
 }
