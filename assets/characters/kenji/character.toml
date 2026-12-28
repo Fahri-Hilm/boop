@@ -1,0 +1,10 @@
+name = "Kenji"
+skin = "#e8c09c"
+outfit = "#2f4a7a"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

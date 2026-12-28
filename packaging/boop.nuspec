@@ -5,13 +5,13 @@
     <version>$version$</version>
     <title>boop</title>
     <authors>FJ_Dev</authors>
-    <description>boop is a transparent desktop character overlay for Windows that types, moves the mouse, and talks along with you.</description>
+    <description>boop is a transparent desktop character overlay for Windows that types, moves the mouse, and talks along with you. It includes nine characters with outfit skins, custom character packs, intense gameplay reactions, idle animations, optional borders and image, video, or animated backgrounds, start with Windows, and in-app updates. This package provides the portable boop.exe; the boop-setup.exe installer is available on GitHub Releases.</description>
     <copyright>Copyright (c) FJ_Dev</copyright>
     <license type="expression">MIT</license>
     <projectUrl>https://fahri-hilm.github.io/boop/</projectUrl>
     <icon>icon.png</icon>
     <readme>PACKAGE.md</readme>
-    <tags>overlay desktop-pet windows streaming rust</tags>
+    <tags>overlay desktop-pet windows streaming rust gaming characters</tags>
     <repository type="git" url="https://github.com/Fahri-Hilm/boop" commit="$commit$" />
   </metadata>
   <files>

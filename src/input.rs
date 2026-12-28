@@ -80,6 +80,8 @@ pub enum InputEvent {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct InputBatch {
     pub key_events: u32,
+    /// Key presses excluding keyboard auto-repeat.
+    pub key_presses: u32,
     pub dx: i32,
     pub dy: i32,
     pub moved: bool,
@@ -135,6 +137,8 @@ pub struct RawInput {
     mouse: bool,
     last_abs: Option<(i32, i32)>,
     shifts: u8,
+    /// Keys currently held, used only to filter auto-repeat.
+    down: [u64; 4],
 }
 
 fn register(hwnd: HWND, usage: u16, enable: bool) -> bool {
@@ -155,6 +159,7 @@ impl RawInput {
             mouse: false,
             last_abs: None,
             shifts: 0,
+            down: [0; 4],
         }
     }
 
@@ -163,6 +168,7 @@ impl RawInput {
             if register(self.hwnd, USAGE_KEYBOARD, keyboard) {
                 self.keyboard = keyboard;
                 self.shifts = 0;
+                self.down = [0; 4];
             } else {
                 tracing::warn!("keyboard raw input registration failed");
             }
@@ -219,8 +225,16 @@ impl RawInput {
                         out.push(InputEvent::Button { button, down });
                     }
                 }
+                let vk = (kb.VKey & 0xFF) as usize;
+                let (word, bit) = (vk / 64, 1u64 << (vk % 64));
                 if down {
                     out.push(InputEvent::KeyboardActivity);
+                    if self.down[word] & bit == 0 {
+                        self.down[word] |= bit;
+                        out.key_presses = out.key_presses.saturating_add(1);
+                    }
+                } else {
+                    self.down[word] &= !bit;
                 }
             }
             RIM_TYPEMOUSE if self.mouse => {

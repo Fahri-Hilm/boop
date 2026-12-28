@@ -363,12 +363,11 @@ impl AudioEngine {
         if params.muted {
             self.shared.mouth.store(0, Ordering::Relaxed);
         }
-        let next = (cfg.enabled, cfg.device.clone());
-        if next != self.current {
-            self.current = next.clone();
+        if cfg.enabled != self.current.0 || cfg.device != self.current.1 {
+            self.current = (cfg.enabled, cfg.device.clone());
             let _ = self.tx.send(Command::Configure {
-                enabled: next.0,
-                device: next.1,
+                enabled: cfg.enabled,
+                device: cfg.device.clone(),
             });
         }
     }
@@ -383,6 +382,11 @@ impl AudioEngine {
 
     pub fn status(&self) -> AudioStatus {
         lock(&self.shared.status).clone()
+    }
+
+    /// Same as `status().is_running()` without cloning the device name.
+    pub fn is_running(&self) -> bool {
+        lock(&self.shared.status).is_running()
     }
 
     pub fn levels(&self) -> AudioLevels {
@@ -438,18 +442,24 @@ fn open_stream(host: &cpal::Host, wanted: &str, shared: &Arc<Shared>) -> Result<
     let device = find_device(host, wanted).ok_or(AudioError::NotFound)?;
     let name = device.name().unwrap_or_default();
 
-    let mut candidates = Vec::new();
-    if let Ok(def) = device.default_input_config() {
-        candidates.push(def);
-    }
-    if let Ok(list) = device.supported_input_configs() {
-        for range in list.take(16) {
-            let rate = range.max_sample_rate().0.min(48_000).max(range.min_sample_rate().0);
-            candidates.push(range.with_sample_rate(cpal::SampleRate(rate)));
-        }
-    }
     let mut last_err = AudioError::UnsupportedFormat;
-    for cfg in candidates {
+    let default = device.default_input_config().ok();
+    // Only enumerate fallback formats if the default one cannot be opened.
+    let fallbacks = std::iter::once_with(|| {
+        device
+            .supported_input_configs()
+            .map(|list| {
+                list.take(16)
+                    .map(|range| {
+                        let rate = range.max_sample_rate().0.min(48_000).max(range.min_sample_rate().0);
+                        range.with_sample_rate(cpal::SampleRate(rate))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    })
+    .flatten();
+    for cfg in default.into_iter().chain(fallbacks) {
         let format = cfg.sample_format();
         let sc: cpal::StreamConfig = cfg.into();
         let built = match format {
@@ -545,8 +555,15 @@ fn audio_thread(shared: Arc<Shared>, rx: Receiver<Command>) {
     *lock(&shared.devices) = enumerate(&host);
 
     loop {
-        let timeout = if enabled { Duration::from_millis(250) } else { Duration::from_secs(3600) };
-        match rx.recv_timeout(timeout) {
+        let cmd = if !enabled {
+            rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        } else if stream.is_none() {
+            // Nothing to watch until the next retry.
+            rx.recv_timeout(retry_at.saturating_duration_since(Instant::now()))
+        } else {
+            rx.recv_timeout(Duration::from_millis(250))
+        };
+        match cmd {
             Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Command::Refresh) => {
                 *lock(&shared.devices) = enumerate(&host);

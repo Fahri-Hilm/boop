@@ -34,7 +34,13 @@ jobs:
           mkdir -p _site/layers _site/images
           cp -r site/. _site/
           cp assets/characters/fj/*.png _site/layers/
-          cp docs/images/* _site/images/
+          # Leave out in-development layers unless the site demo uses them.
+          for name in desk_clean wrist_cover wheel wheel_base drive_arms drive_hands; do
+            if ! grep -Eq "[\"'\`]${name}[\"'\`]" site/app.js; then
+              rm -f "_site/layers/${name}.png"
+            fi
+          done
+          cp -r docs/images/. _site/images/
           cp assets/icon.png _site/images/icon.png
 
       - uses: actions/configure-pages@v5

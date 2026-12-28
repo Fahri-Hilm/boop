@@ -1,0 +1,10 @@
+name = "Amara"
+skin = "#8a5436"
+outfit = "#d9644a"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

@@ -342,24 +342,23 @@
 
   // ------------------------------------------------------------ roadmap
   const roadmap = [
+    ["Released", "New in 0.4.0", [
+      ["Characters and skins", "Nine characters, outfit skins, and custom character packs."],
+      ["Livelier behavior", "Focus and sweat during intense play, plus yawns, stretches, and glances while idle."],
+      ["Frames and backgrounds", "Branded borders and image, video, or live animated backgrounds."],
+      ["Installer and updates", "An installer, start with Windows, in-app updates, and a new icon."],
+    ]],
     ["Stage 1", "A livelier character", [
       ["Expressions and emotes", "Focused, surprised, happy, and annoyed faces, triggered by hotkeys or when you shout."],
       ["Eyes and head follow", "Eyes glance toward the mouse and the head tilts while typing or talking."],
       ["Extra game keys", "Ctrl, E, R, F, Q, and 1–4, with custom finger mapping."],
-      ["Intense gameplay", "Rapid input makes the character look focused or start sweating."],
-      ["Random idle animations", "Yawning, stretching, and looking around."],
+      ["Driving and gamepad", "Locked and in development. A steering wheel and a controller mode are planned."],
     ]],
     ["Stage 2", "Streaming", [
       ["Automatic game mode", "Recognize the running game by its window title and switch poses or settings."],
       ["Per-game profiles", "Position, size, and key mapping saved for each game."],
       ["OBS integration", "A local browser source for your scenes."],
       ["Live event reactions", "React to gifts, follows, and specific chat messages."],
-    ]],
-    ["Stage 3", "Long term", [
-      ["Characters and skins", "Load character packs from a folder without rebuilding."],
-      ["Driving mode", "A steering wheel for racing games."],
-      ["Gamepad support", "The character holds a controller when you play with a gamepad."],
-      ["Installer and updates", "An app icon, start with Windows, and update checks."],
     ]],
   ];
   $("#roadmap-list").innerHTML = roadmap.map(([stage, title, items]) =>

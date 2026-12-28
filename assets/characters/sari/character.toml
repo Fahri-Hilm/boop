@@ -1,0 +1,10 @@
+name = "Sari"
+skin = "#c98a5c"
+outfit = "#4f8a78"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

@@ -555,9 +555,20 @@ layers = {
     "hand_keyboard": hand_keyboard, "hand_keyboard_press": hand_keyboard_press, "hand_mouse": hand_mouse,
     **fingers,
 }
-layers = {name: img.transpose(Image.FLIP_LEFT_RIGHT) for name, img in layers.items()}
+def clear_hidden(img):
+    """Zero the RGB of fully transparent pixels so the PNG compresses better."""
+    px = np.asarray(img.convert("RGBA")).copy()
+    px[px[..., 3] == 0] = 0
+    return Image.fromarray(px, "RGBA")
+
+
+layers = {name: clear_hidden(img.transpose(Image.FLIP_LEFT_RIGHT)) for name, img in layers.items()}
 for name, img in layers.items():
-    img.save(OUT / f"{name}.png", optimize=True)
+    path = OUT / f"{name}.png"
+    # Write to a temporary file first so a concurrent build never reads a partial PNG.
+    tmp = path.with_name(path.name + ".tmp")
+    img.save(tmp, "PNG", optimize=True)
+    tmp.replace(path)
 
 
 def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleeping=False):

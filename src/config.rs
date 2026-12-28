@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::animation::AnimationOverride;
+use crate::animation::{AnimationOverride, PropMode};
+use crate::backdrop::{BackgroundKind, BorderStyle};
+use crate::characters::{Skin, DEFAULT_CHARACTER};
 use crate::hotkeys::Hotkey;
 use crate::i18n::Language;
 
@@ -24,6 +26,20 @@ pub struct Config {
     pub hotkeys: HotkeyConfig,
     pub audio: AudioConfig,
     pub performance: PerformanceConfig,
+    pub app: AppConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppConfig {
+    /// Check GitHub for a new version on startup.
+    pub check_updates: bool,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self { check_updates: true }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +62,11 @@ pub struct OverlayConfig {
     pub backdrop: Backdrop,
     /// Draw a small dot on the overlay while microphone reaction is active.
     pub mic_indicator: bool,
+    pub border: BorderStyle,
+    pub background: BackgroundKind,
+    pub background_path: String,
+    /// Darkening applied to the background (0..0.8).
+    pub background_dim: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -98,6 +119,12 @@ pub struct CharacterConfig {
     pub drowsy_secs: f32,
     pub sleep_enabled: bool,
     pub animation_override: AnimationOverride,
+    pub pack: String,
+    pub skin: Skin,
+    pub prop: PropMode,
+    pub transitions: bool,
+    pub intense_reactions: bool,
+    pub idle_animations: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -112,6 +139,7 @@ pub struct InputConfig {
     pub finger_clicks: bool,
     /// Show a glow when clicking or pressing WASD.
     pub click_effects: bool,
+    pub gamepad_enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -122,6 +150,7 @@ pub struct HotkeyConfig {
     pub toggle_click_through: String,
     pub toggle_microphone: String,
     pub cycle_animation: String,
+    pub cycle_mode: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -165,6 +194,7 @@ impl Default for Config {
             hotkeys: HotkeyConfig::default(),
             audio: AudioConfig::default(),
             performance: PerformanceConfig::default(),
+            app: AppConfig::default(),
         }
     }
 }
@@ -184,6 +214,10 @@ impl Default for OverlayConfig {
             capture_friendly: true,
             backdrop: Backdrop::Transparent,
             mic_indicator: true,
+            border: BorderStyle::None,
+            background: BackgroundKind::None,
+            background_path: String::new(),
+            background_dim: 0.15,
         }
     }
 }
@@ -198,6 +232,12 @@ impl Default for CharacterConfig {
             drowsy_secs: 15.0,
             sleep_enabled: true,
             animation_override: AnimationOverride::Auto,
+            pack: DEFAULT_CHARACTER.into(),
+            skin: Skin::Original,
+            prop: PropMode::Keyboard,
+            transitions: true,
+            intense_reactions: true,
+            idle_animations: true,
         }
     }
 }
@@ -211,6 +251,7 @@ impl Default for InputConfig {
             mouse_threshold: 6.0,
             finger_clicks: true,
             click_effects: true,
+            gamepad_enabled: true,
         }
     }
 }
@@ -223,6 +264,7 @@ impl Default for HotkeyConfig {
             toggle_click_through: "Ctrl+Alt+C".into(),
             toggle_microphone: "Ctrl+Alt+M".into(),
             cycle_animation: "Ctrl+Alt+A".into(),
+            cycle_mode: "Ctrl+Alt+D".into(),
         }
     }
 }
@@ -304,6 +346,8 @@ impl Config {
         o.size = o.size.clamp(OverlayConfig::SIZE_RANGE.0, OverlayConfig::SIZE_RANGE.1);
         o.scale = clampf(o.scale, OverlayConfig::SCALE_RANGE.0, OverlayConfig::SCALE_RANGE.1, 1.0);
         o.opacity = clampf(o.opacity, OverlayConfig::OPACITY_RANGE.0, OverlayConfig::OPACITY_RANGE.1, 1.0);
+        o.background_dim = clampf(o.background_dim, 0.0, 0.8, 0.15);
+        o.background_path = o.background_path.trim().chars().take(1024).collect();
         match (o.x, o.y) {
             (Some(x), Some(y)) => {
                 o.x = Some(x.clamp(-100_000, 100_000));
@@ -319,6 +363,14 @@ impl Config {
         c.animation_speed = clampf(c.animation_speed, 0.25, 3.0, 1.0);
         c.idle_timeout_secs = clampf(c.idle_timeout_secs, 5.0, 3600.0, 60.0);
         c.drowsy_secs = clampf(c.drowsy_secs, 1.0, 600.0, 15.0);
+        // Room for the "user:" prefix plus a full-length folder name.
+        c.pack = c.pack.trim().chars().take(260).collect();
+        if c.pack.is_empty() {
+            c.pack = DEFAULT_CHARACTER.into();
+        }
+        if c.prop.is_locked() {
+            c.prop = PropMode::Keyboard;
+        }
 
         let i = &mut self.input;
         i.mouse_sensitivity = clampf(i.mouse_sensitivity, 0.1, 5.0, 1.0);
@@ -331,6 +383,7 @@ impl Config {
             (&mut h.toggle_click_through, defaults.toggle_click_through),
             (&mut h.toggle_microphone, defaults.toggle_microphone),
             (&mut h.cycle_animation, defaults.cycle_animation),
+            (&mut h.cycle_mode, defaults.cycle_mode),
         ] {
             if value.trim().is_empty() {
                 value.clear();
@@ -357,7 +410,7 @@ impl Config {
     }
 
     pub fn from_toml(text: &str) -> Result<Self, toml::de::Error> {
-        let mut cfg: Config = toml::from_str(text)?;
+        let mut cfg: Config = toml::from_str(text.trim_start_matches('\u{feff}'))?;
         cfg.validate();
         Ok(cfg)
     }
@@ -407,8 +460,12 @@ pub fn save_to(path: &Path, cfg: &Config) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
+    let text = cfg.to_toml();
+    if text.is_empty() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "could not serialize config"));
+    }
     let tmp = path.with_extension("toml.tmp");
-    fs::write(&tmp, cfg.to_toml())?;
+    fs::write(&tmp, text)?;
     fs::rename(&tmp, path)
 }
 
@@ -490,6 +547,17 @@ idle_fps = 0
         assert_eq!(cfg.audio.mouth_min, 2);
         assert_eq!(cfg.performance.max_fps, 60);
         assert_eq!(cfg.performance.idle_fps, 1);
+    }
+
+    #[test]
+    fn locked_desk_modes_fall_back_to_keyboard() {
+        for mode in PropMode::ALL {
+            let mut cfg = Config::default();
+            cfg.character.prop = mode;
+            cfg.validate();
+            let expected = if mode.is_locked() { PropMode::Keyboard } else { mode };
+            assert_eq!(cfg.character.prop, expected);
+        }
     }
 
     #[test]

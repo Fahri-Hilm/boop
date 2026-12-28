@@ -1,11 +1,19 @@
-"""Render the README, storyboard and concept design images from the character layers."""
+"""Render the README, storyboard and concept design images from the character layers.
+
+Usage: python scripts/build_docs_images.py [--banner-only]
+"""
+import argparse
+import re
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-LAYERS = ROOT / "assets" / "characters" / "fj"
+CHARACTERS = ROOT / "assets" / "characters"
+LAYERS = CHARACTERS / "fj"
+ICON = ROOT / "assets" / "icon.png"
 OUT = ROOT / "docs" / "images"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -27,6 +35,10 @@ def font(size, weight=""):
     return ImageFont.load_default()
 
 
+parser = argparse.ArgumentParser(description="Render the documentation images.")
+parser.add_argument("--banner-only", action="store_true", help="only regenerate docs/images/banner.png")
+args = parser.parse_args()
+
 L = {p.stem: Image.open(p).convert("RGBA") for p in LAYERS.glob("*.png")}
 
 
@@ -36,21 +48,56 @@ def shifted(img, off):
     return c
 
 
-def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleep=False):
+def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleep=False, layers=L):
     c = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    parts = ["sleep"] if sleep else ["body", eyes, f"mouth_{mouth}"]
+    parts = ["sleep"] if sleep else ["body", eyes, f"mouth_{mouth}", "accessory"]
     for k in parts + ["desk", "keyboard"]:
-        c.alpha_composite(L[k])
-    c.alpha_composite(shifted(L["mouse"], off))
-    c.alpha_composite(L["hand_keyboard_press" if press else "hand_keyboard"])
+        if k in layers:
+            c.alpha_composite(layers[k])
+    c.alpha_composite(shifted(layers["mouse"], off))
+    c.alpha_composite(layers["hand_keyboard_press" if press else "hand_keyboard"])
     for f, down in (("finger_a", "finger_a_press"), ("finger_ws", "finger_s_press"), ("finger_d", "finger_d_press")):
-        c.alpha_composite(L[down if press else f])
-    c.alpha_composite(L["finger_space"])
-    c.alpha_composite(L["finger_shift_press" if press else "finger_shift"])
-    c.alpha_composite(shifted(L["hand_mouse"], off))
+        c.alpha_composite(layers[down if press else f])
+    c.alpha_composite(layers["finger_space"])
+    c.alpha_composite(layers["finger_shift_press" if press else "finger_shift"])
+    c.alpha_composite(shifted(layers["hand_mouse"], off))
     for f in ("finger_left", "finger_right"):
-        c.alpha_composite(shifted(L[f], off))
+        c.alpha_composite(shifted(layers[f], off))
     return c
+
+
+SKIN_REF = 0.3 * 217.0 + 0.59 * 136.0 + 0.11 * 83.0
+
+
+def tint_skin(img, skin):
+    """Recolor the shared hands the same way the app does."""
+    px = np.asarray(img, np.float32).copy()
+    rgb = px[..., :3]
+    w = np.clip((rgb[..., 0] - rgb[..., 2] - 25.0) / 35.0, 0, 1)[..., None]
+    k = (rgb @ np.array([0.3, 0.59, 0.11], np.float32) / SKIN_REF)[..., None]
+    px[..., :3] = np.clip(rgb + (np.array(skin, np.float32) * k - rgb) * w, 0, 255)
+    return Image.fromarray(px.astype(np.uint8), "RGBA")
+
+
+def character(cid):
+    """Composite a built-in character at the default desk."""
+    if cid == "fj":
+        return compose()
+    folder = CHARACTERS / cid
+    layers = dict(L)
+    meta = folder / "character.toml"
+    text = meta.read_text(encoding="utf-8") if meta.is_file() else ""
+    m = re.search(r'^\s*skin\s*=\s*"#?([0-9a-fA-F]{6})"', text, re.M)
+    if m:
+        skin = tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
+        for k in ("hand_keyboard", "hand_mouse", "finger_a", "finger_ws", "finger_d",
+                  "finger_space", "finger_shift", "finger_left", "finger_right"):
+            layers[k] = tint_skin(L[k], skin)
+    for k in ("body", "eyes_open", "mouth_0", "accessory"):
+        p = folder / f"{k}.png"
+        if p.is_file():
+            layers[k] = Image.open(p).convert("RGBA")
+    return compose(layers=layers)
 
 
 def backdrop(w, h, glow=(0.5, 0.45)):
@@ -80,6 +127,28 @@ def pill(d, xy, text, f, fill=CARD, fg=TEXT, outline=WOOD):
     return x + w + 48
 
 
+def place(canvas, img, pos):
+    """Alpha-composite an image that may extend past the canvas edges."""
+    x, y = pos
+    l, t = max(0, -x), max(0, -y)
+    r, btm = min(img.width, canvas.width - x), min(img.height, canvas.height - y)
+    if r > l and btm > t:
+        canvas.alpha_composite(img.crop((l, t, r, btm)), (x + l, y + t))
+
+
+def cast_member(canvas, cid, size, cx, bottom, dim=0.0):
+    s = character(cid).resize((size, size), Image.LANCZOS)
+    if dim:
+        alpha = s.getchannel("A")
+        s = Image.blend(s, Image.new("RGBA", s.size, BG + (255,)), dim)
+        s.putalpha(alpha)
+    x, y = cx - size // 2, bottom - size
+    shadow = Image.new("RGBA", s.size, (0, 0, 0, 0))
+    shadow.putalpha(s.getchannel("A").point(lambda a: a * 0.5))
+    place(canvas, shadow.filter(ImageFilter.GaussianBlur(12)), (x + 6, y + 10))
+    place(canvas, s, (x, y))
+
+
 # Banner
 W, H = 1600, 640
 grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -88,19 +157,50 @@ for i in range(0, W, 40):
     gd.line([(i, 0), (i, H)], fill=(255, 255, 255, 10))
 for j in range(0, H, 40):
     gd.line([(0, j), (W, j)], fill=(255, 255, 255, 10))
-b = backdrop(W, H, (0.74, 0.5))
+b = backdrop(W, H, (0.7, 0.5))
 b.alpha_composite(grid)
+
+# A soft spotlight behind the cast.
+spot = Image.new("RGBA", (W, H), GOLD + (0,))
+spot_mask = Image.new("L", (W, H), 0)
+ImageDraw.Draw(spot_mask).ellipse([820, 90, 1420, 560], fill=46)
+spot.putalpha(spot_mask.filter(ImageFilter.GaussianBlur(70)))
+b.alpha_composite(spot)
+
+for cid, size, cx, bottom, dim in (
+    ("lukas", 320, 805, 470, 0.22),
+    ("sari", 320, 1425, 470, 0.22),
+    ("marcus", 395, 925, 540, 0.1),
+    ("mei", 395, 1305, 540, 0.1),
+    ("fj", 515, 1115, 612, 0.0),
+):
+    cast_member(b, cid, size, cx, bottom, dim)
+
 d = ImageDraw.Draw(b)
-paste_char(b, compose(), 600, (880, 24))
-d.text((90, 120), "DESKTOP CHARACTER OVERLAY", font=font(24, "b"), fill=GOLD)
-d.text((82, 140), "boop", font=font(190, "b"), fill=TEXT)
-d.text((92, 380), "by FJ_Dev", font=font(40, "b"), fill=GOLD)
-d.text((92, 440), "Types, moves the mouse, and talks along with you.", font=font(24), fill=MUTED)
-x = 92
-for t in ("Keyboard", "Mouse", "Microphone", "Windows"):
-    x = pill(d, (x, 500), t, font(20, "b"))
+d.text((84, 92), "DESKTOP CHARACTER OVERLAY", font=font(22, "b"), fill=GOLD)
+
+icon_size = 150
+icon = Image.open(ICON).convert("RGBA").resize((icon_size, icon_size), Image.LANCZOS)
+glow = Image.new("RGBA", (icon_size + 80, icon_size + 80), GOLD + (0,))
+mask = Image.new("L", glow.size, 0)
+mask.paste(icon.getchannel("A").point(lambda a: a * 0.35), (40, 40))
+glow.putalpha(mask.filter(ImageFilter.GaussianBlur(16)))
+b.alpha_composite(glow, (40, 110))
+b.alpha_composite(icon, (80, 150))
+
+d.text((250, 222), "boop", font=font(150, "b"), fill=TEXT, anchor="lm")
+d.text((84, 330), "by FJ_Dev", font=font(38, "b"), fill=GOLD)
+d.text((84, 392), "Types, moves the mouse, and talks along with you.", font=font(23), fill=MUTED)
+x = 84
+for t in ("9 Characters", "Skins", "Reactions", "Backgrounds"):
+    x = pill(d, (x, 452), t, font(18, "b"))
+d.text((84, 530), "Keyboard  ·  Mouse  ·  Microphone  ·  Windows", font=font(18), fill=MUTED)
+d.rectangle([0, H - 14, W, H - 8], fill=WOOD)
 d.rectangle([0, H - 8, W, H], fill=GOLD)
 b.convert("RGB").save(OUT / "banner.png", optimize=True)
+
+if args.banner_only:
+    sys.exit(0)
 
 # Storyboard panels
 scenes = [

@@ -1,6 +1,6 @@
 # boop Development Roadmap
 
-Planned features for boop now that the overlay, input reactions, microphone, and finger animations are in place. The order may change based on real-world use.
+Planned features for boop now that the overlay, input reactions, microphone, and finger animations are in place. Version 0.4.0 shipped characters and skins, intense and idle reactions, borders and backgrounds, and the installer with in-app updates. The order may change based on real-world use.
 
 ## Stage 1 — A livelier character
 
@@ -18,13 +18,13 @@ Planned features for boop now that the overlay, input reactions, microphone, and
 - [ ] Settings to choose which finger presses each key
 
 ### 4. Intense gameplay reactions
-- [ ] Detect rapid bursts of clicks and key presses
-- [ ] The character looks focused or starts sweating
+- [x] Detect rapid bursts of clicks and key presses
+- [x] The character looks focused or starts sweating
 
 ### 5. Random idle animations
-- [ ] Yawning
-- [ ] Stretching
-- [ ] Looking to the side
+- [x] Yawning
+- [x] Stretching
+- [x] Looking to the side
 
 ## Stage 2 — Streaming
 
@@ -48,19 +48,29 @@ Planned features for boop now that the overlay, input reactions, microphone, and
 ## Stage 3 — Long term
 
 ### 10. Characters and skins
-- [ ] Load character packs from an external folder
-- [ ] Swap outfits, desks, or keyboards without rebuilding
+- [x] Load character packs from an external folder
+- [x] Swap outfits, desks, or keyboards without rebuilding
+- [x] Nine built-in characters and outfit skins
+- [ ] More characters and skins over time
 
-### 11. Driving mode
+### 11. Installer and automatic updates
+- [x] An icon on the `.exe` file
+- [x] An option to start with Windows
+- [x] Check for new versions
+- [x] A Windows installer and in-app updates
+
+### 12. Frames and backgrounds
+- [x] Optional branded borders
+- [x] Image, video, and live animated backgrounds
+- [ ] More border styles over time
+
+### 13. Driving mode (locked, in development)
 - [ ] Replace the keyboard and mouse with a steering wheel in racing games
+- [ ] Animated transitions and a hotkey to switch modes
 
-### 12. Gamepad support
+### 14. Gamepad support (locked, in development)
 - [ ] The character holds a controller when the user plays with a gamepad
-
-### 13. Installer and automatic updates
-- [ ] An icon on the `.exe` file
-- [ ] An option to start with Windows
-- [ ] Check for new versions
+- [ ] Ship the controller artwork and enable gamepad reactions
 
 ## Principles that stay
 

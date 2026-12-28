@@ -1,0 +1,10 @@
+name = "Lukas"
+skin = "#ecc6ae"
+outfit = "#3f6e4a"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

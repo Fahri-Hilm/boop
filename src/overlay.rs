@@ -295,6 +295,9 @@ impl Surface {
             let mut bits = null_mut();
             let bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
             if bmp.is_null() || bits.is_null() {
+                if !bmp.is_null() {
+                    DeleteObject(bmp);
+                }
                 DeleteDC(dc);
                 return Err("CreateDIBSection failed".into());
             }
@@ -440,8 +443,12 @@ impl Overlay {
         with_state(|s| s.batch.take()).unwrap_or_default()
     }
 
-    pub fn has_input(&self) -> bool {
-        with_state(|s| !s.batch.is_empty()).unwrap_or(false)
+    pub fn has_events(&self) -> bool {
+        with_state(|s| !s.events.is_empty()).unwrap_or(true)
+    }
+
+    pub fn peek_input(&self) -> InputBatch {
+        with_state(|s| s.batch).unwrap_or_default()
     }
 
     pub fn configure_input(&self, keyboard: bool, mouse: bool) -> (bool, bool) {

@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "version": "0.4.0",
+  "date": "2026-12-28",
+  "executable": {
+    "name": "boop.exe",
+    "size_bytes": 8688640,
+    "size_mb": 8.29
+  },
+  "machine": {
+    "os": "Windows 10 Pro 22H2 (build 19045, AMD64)",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "threads": 16,
+    "ram_gb": 16.0
+  },
+  "overlay_size": 320,
+  "warmup_seconds": 2.0,
+  "duration_seconds": 10.0,
+  "max_fps": 60,
+  "idle_fps": 8,
+  "calibration": {
+    "cycles_per_second": 3106177597,
+    "runs": 5,
+    "samples": [
+      3096632451,
+      3093635790,
+      3101698929,
+      3094833769,
+      3106177597
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "idle",
+      "cpu_core_pct": 0.2332,
+      "cpu_total_pct": 0.01457,
+      "working_set_mb": 15.23,
+      "private_mb": 4.4,
+      "config": {},
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "typing",
+      "cpu_core_pct": 0.5352,
+      "cpu_total_pct": 0.03345,
+      "working_set_mb": 15.11,
+      "private_mb": 4.28,
+      "config": {
+        "character": {
+          "animation_override": "typing_demo"
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "mouse",
+      "cpu_core_pct": 0.9333,
+      "cpu_total_pct": 0.05833,
+      "working_set_mb": 15.25,
+      "private_mb": 4.46,
+      "config": {
+        "input": {
+          "mouse_enabled": true
+        }
+      },
+      "args": [],
+      "synthetic_input": "mouse"
+    },
+    {
+      "id": "talking",
+      "cpu_core_pct": 0.5041,
+      "cpu_total_pct": 0.03151,
+      "working_set_mb": 15.27,
+      "private_mb": 4.46,
+      "config": {
+        "character": {
+          "animation_override": "talk_demo"
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "sleeping",
+      "cpu_core_pct": 0.0966,
+      "cpu_total_pct": 0.00604,
+      "working_set_mb": 15.31,
+      "private_mb": 5.04,
+      "config": {
+        "character": {
+          "animation_override": "sleep"
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "microphone",
+      "cpu_core_pct": 0.4028,
+      "cpu_total_pct": 0.02517,
+      "working_set_mb": 15.54,
+      "private_mb": 4.63,
+      "config": {
+        "audio": {
+          "enabled": true,
+          "sensitivity": 0.1,
+          "noise_gate": 0.9
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "character_skin",
+      "cpu_core_pct": 0.1412,
+      "cpu_total_pct": 0.00883,
+      "working_set_mb": 15.3,
+      "private_mb": 4.43,
+      "config": {
+        "character": {
+          "pack": "marcus",
+          "skin": "gold"
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "background_border",
+      "cpu_core_pct": 1.0643,
+      "cpu_total_pct": 0.06652,
+      "working_set_mb": 16.2,
+      "private_mb": 5.38,
+      "config": {
+        "overlay": {
+          "background": "aurora",
+          "border": "classic"
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "power_saving",
+      "cpu_core_pct": 0.1043,
+      "cpu_total_pct": 0.00652,
+      "working_set_mb": 15.15,
+      "private_mb": 4.48,
+      "config": {
+        "performance": {
+          "power_saving": true
+        }
+      },
+      "args": [],
+      "synthetic_input": null
+    },
+    {
+      "id": "settings",
+      "cpu_core_pct": 9.4378,
+      "cpu_total_pct": 0.58986,
+      "working_set_mb": 26.45,
+      "private_mb": 12.75,
+      "config": {},
+      "args": [
+        "--settings"
+      ],
+      "synthetic_input": null
+    }
+  ]
+}

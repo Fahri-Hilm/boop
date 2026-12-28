@@ -1,0 +1,10 @@
+name = "Arjun"
+skin = "#b97a4e"
+outfit = "#2a7a80"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

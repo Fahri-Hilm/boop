@@ -1,0 +1,10 @@
+name = "Marcus"
+skin = "#7a4a30"
+outfit = "#c8962e"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

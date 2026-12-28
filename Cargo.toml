@@ -1,6 +1,6 @@
 [package]
 name = "boop"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 authors = ["FJ_Dev"]
 description = "boop — transparent desktop character overlay for Windows"
@@ -35,6 +35,11 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Registry",
+    "Win32_Networking_WinHttp",
+    "Win32_Graphics_GdiPlus",
+    "Win32_System_Com",
+    "Win32_UI_Controls_Dialogs",
 ] }
 
 [profile.release]

@@ -16,15 +16,22 @@ pub enum HotkeyAction {
     ToggleClickThrough,
     ToggleMicrophone,
     CycleAnimation,
+    CycleMode,
 }
 
 impl HotkeyAction {
-    pub const ALL: [HotkeyAction; 4] = [
+    pub const ALL: [HotkeyAction; 5] = [
         HotkeyAction::ToggleOverlay,
         HotkeyAction::ToggleClickThrough,
         HotkeyAction::ToggleMicrophone,
         HotkeyAction::CycleAnimation,
+        HotkeyAction::CycleMode,
     ];
+
+    /// Whether this action can currently be used.
+    pub fn available(self) -> bool {
+        self != HotkeyAction::CycleMode || crate::animation::EXTRA_MODES_ENABLED
+    }
 
     pub fn id(self) -> i32 {
         match self {
@@ -32,6 +39,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleClickThrough => 2,
             HotkeyAction::ToggleMicrophone => 3,
             HotkeyAction::CycleAnimation => 4,
+            HotkeyAction::CycleMode => 5,
         }
     }
 
@@ -46,6 +54,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleClickThrough => s.action_toggle_click_through,
             HotkeyAction::ToggleMicrophone => s.action_toggle_microphone,
             HotkeyAction::CycleAnimation => s.action_cycle_animation,
+            HotkeyAction::CycleMode => s.action_cycle_mode,
         }
     }
 
@@ -55,6 +64,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleClickThrough => &cfg.toggle_click_through,
             HotkeyAction::ToggleMicrophone => &cfg.toggle_microphone,
             HotkeyAction::CycleAnimation => &cfg.cycle_animation,
+            HotkeyAction::CycleMode => &cfg.cycle_mode,
         }
     }
 
@@ -64,6 +74,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleClickThrough => &mut cfg.toggle_click_through,
             HotkeyAction::ToggleMicrophone => &mut cfg.toggle_microphone,
             HotkeyAction::CycleAnimation => &mut cfg.cycle_animation,
+            HotkeyAction::CycleMode => &mut cfg.cycle_mode,
         }
     }
 }
@@ -147,28 +158,30 @@ const NAMED_KEYS: &[(&str, u32)] = &[
     ("Pause", 0x13),
 ];
 
+fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix).then(|| &s[prefix.len()..])
+}
+
 fn parse_key(token: &str) -> Option<u32> {
-    let up = token.to_ascii_uppercase();
-    let bytes = up.as_bytes();
-    if bytes.len() == 1 && (bytes[0].is_ascii_uppercase() || bytes[0].is_ascii_digit()) {
-        return Some(bytes[0] as u32);
+    let bytes = token.as_bytes();
+    if bytes.len() == 1 && bytes[0].is_ascii_alphanumeric() {
+        return Some(bytes[0].to_ascii_uppercase() as u32);
     }
-    if let Some(n) = up.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()) {
+    if let Some(n) = strip_prefix_ignore_case(token, "F").and_then(|n| n.parse::<u32>().ok()) {
         if (1..=24).contains(&n) {
             return Some(0x70 + n - 1);
         }
     }
-    if let Some(n) = up.strip_prefix("NUM").and_then(|n| n.parse::<u32>().ok()) {
+    if let Some(n) = strip_prefix_ignore_case(token, "NUM").and_then(|n| n.parse::<u32>().ok()) {
         if n <= 9 {
             return Some(0x60 + n);
         }
     }
-    match up.as_str() {
-        "ESCAPE" => return Some(0x1B),
-        "RETURN" => return Some(0x0D),
-        "DEL" => return Some(0x2E),
-        "INS" => return Some(0x2D),
-        _ => {}
+    for (alias, vk) in [("ESCAPE", 0x1B), ("RETURN", 0x0D), ("DEL", 0x2E), ("INS", 0x2D)] {
+        if token.eq_ignore_ascii_case(alias) {
+            return Some(vk);
+        }
     }
     NAMED_KEYS
         .iter()
@@ -207,16 +220,19 @@ impl Hotkey {
             if token.is_empty() {
                 return Err(HotkeyError::UnknownKey("+".into()));
             }
-            match token.to_ascii_lowercase().as_str() {
-                "ctrl" | "control" | "ctl" => hk.ctrl = true,
-                "alt" | "menu" => hk.alt = true,
-                "shift" => hk.shift = true,
-                "win" | "super" | "meta" | "windows" => hk.win = true,
-                _ => {
-                    let vk = parse_key(token).ok_or_else(|| HotkeyError::UnknownKey(token.into()))?;
-                    if key.replace(vk).is_some() {
-                        return Err(HotkeyError::MultipleKeys);
-                    }
+            let is = |names: &[&str]| names.iter().any(|n| token.eq_ignore_ascii_case(n));
+            if is(&["ctrl", "control", "ctl"]) {
+                hk.ctrl = true;
+            } else if is(&["alt", "menu"]) {
+                hk.alt = true;
+            } else if is(&["shift"]) {
+                hk.shift = true;
+            } else if is(&["win", "super", "meta", "windows"]) {
+                hk.win = true;
+            } else {
+                let vk = parse_key(token).ok_or_else(|| HotkeyError::UnknownKey(token.into()))?;
+                if key.replace(vk).is_some() {
+                    return Err(HotkeyError::MultipleKeys);
                 }
             }
         }
@@ -270,6 +286,7 @@ impl fmt::Display for Hotkey {
 pub fn find_conflicts(cfg: &HotkeyConfig) -> Vec<(HotkeyAction, HotkeyAction)> {
     let parsed: Vec<(HotkeyAction, Hotkey)> = HotkeyAction::ALL
         .into_iter()
+        .filter(|a| a.available())
         .filter_map(|a| Hotkey::parse(a.binding(cfg)).ok().map(|h| (a, h)))
         .collect();
     let mut out = Vec::new();
@@ -287,7 +304,7 @@ pub fn find_conflicts(cfg: &HotkeyConfig) -> Vec<(HotkeyAction, HotkeyAction)> {
 pub fn conflict_for(cfg: &HotkeyConfig, action: HotkeyAction, candidate: Hotkey) -> Option<HotkeyAction> {
     HotkeyAction::ALL
         .into_iter()
-        .filter(|a| *a != action)
+        .filter(|a| *a != action && a.available())
         .find(|a| Hotkey::parse(a.binding(cfg)).ok() == Some(candidate))
 }
 
@@ -300,7 +317,7 @@ pub fn plan(cfg: &HotkeyConfig) -> (Vec<(HotkeyAction, Hotkey)>, Vec<(HotkeyActi
     }
     for action in HotkeyAction::ALL {
         let text = action.binding(cfg);
-        if text.trim().is_empty() {
+        if !action.available() || text.trim().is_empty() {
             continue;
         }
         match Hotkey::parse(text) {
@@ -369,6 +386,10 @@ impl Drop for HotkeyManager {
 mod tests {
     use super::*;
 
+    fn available_count() -> usize {
+        HotkeyAction::ALL.into_iter().filter(|a| a.available()).count()
+    }
+
     #[test]
     fn parses_defaults() {
         let cfg = HotkeyConfig::default();
@@ -379,7 +400,7 @@ mod tests {
         }
         assert!(find_conflicts(&cfg).is_empty());
         let (ok, err) = plan(&cfg);
-        assert_eq!(ok.len(), 4);
+        assert_eq!(ok.len(), available_count());
         assert!(err.is_empty());
     }
 
@@ -403,7 +424,7 @@ mod tests {
             vec![(HotkeyAction::ToggleOverlay, HotkeyAction::ToggleMicrophone)]
         );
         let (ok, err) = plan(&cfg);
-        assert_eq!(ok.len(), 3);
+        assert_eq!(ok.len(), available_count() - 1);
         assert_eq!(err.len(), 1);
         assert_eq!(err[0].0, HotkeyAction::ToggleMicrophone);
     }
@@ -425,7 +446,7 @@ mod tests {
         cfg.toggle_overlay.clear();
         cfg.toggle_click_through.clear();
         assert!(find_conflicts(&cfg).is_empty());
-        assert_eq!(plan(&cfg).0.len(), 2);
+        assert_eq!(plan(&cfg).0.len(), available_count() - 2);
         cfg.enabled = false;
         assert!(plan(&cfg).0.is_empty());
     }

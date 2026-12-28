@@ -1,0 +1,10 @@
+name = "Mei"
+skin = "#efd0bc"
+outfit = "#8a6cc0"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

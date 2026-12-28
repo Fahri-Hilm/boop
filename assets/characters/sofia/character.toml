@@ -1,0 +1,10 @@
+name = "Sofia"
+skin = "#d9a074"
+outfit = "#8a2e44"
+
+[canvas]
+width = 1024
+height = 1024
+
+[mouse]
+mouse_range = 12

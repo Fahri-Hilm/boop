@@ -123,6 +123,8 @@ impl Tray {
             };
             let s = self.state.language.strings();
             item(TrayCommand::OpenSettings, s.open_settings, false);
+            // Bold the action that a left click on the tray icon performs.
+            SetMenuDefaultItem(menu, TrayCommand::OpenSettings.id() as u32, 0);
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             item(
                 TrayCommand::ToggleOverlay,
