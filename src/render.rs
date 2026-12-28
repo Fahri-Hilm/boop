@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::animation::{Eyes, Pose, GLOW_STEPS};
 use crate::config::Backdrop;
-use crate::input::Button;
+use crate::input::{Button, BUTTONS};
 
 pub const CANVAS: f32 = 1024.0;
 pub const DEFAULT_MOUSE_RANGE: f32 = 24.0;
@@ -53,9 +53,12 @@ enum Layer {
     MouseLeftLit,
     MouseRightLit,
     FingerSPress,
+    FingerSpace,
+    FingerSpacePress,
+    KeySpace,
 }
 
-const LAYERS: [(Layer, &[u8]); 32] = [
+const LAYERS: [(Layer, &[u8]); 35] = [
     (Layer::Body, layer!("body")),
     (Layer::EyesOpen, layer!("eyes_open")),
     (Layer::EyesHalf, layer!("eyes_half")),
@@ -88,16 +91,20 @@ const LAYERS: [(Layer, &[u8]); 32] = [
     (Layer::MouseLeftLit, layer!("mouse_left_lit")),
     (Layer::MouseRightLit, layer!("mouse_right_lit")),
     (Layer::FingerSPress, layer!("finger_s_press")),
+    (Layer::FingerSpace, layer!("finger_space")),
+    (Layer::FingerSpacePress, layer!("finger_space_press")),
+    (Layer::KeySpace, layer!("key_space_lit")),
 ];
 
 /// Highlight sprite for each `Button`.
-const LIT: [Layer; 6] = [
+const LIT: [Layer; BUTTONS] = [
     Layer::MouseLeftLit,
     Layer::MouseRightLit,
     Layer::KeyW,
     Layer::KeyA,
     Layer::KeyS,
     Layer::KeyD,
+    Layer::KeySpace,
 ];
 
 pub fn mouse_range() -> f32 {
@@ -388,7 +395,7 @@ struct Resolved {
     mx: i32,
     my: i32,
     buttons: u8,
-    glow: [u8; 6],
+    glow: [u8; BUTTONS],
     backdrop: Backdrop,
     mic_indicator: bool,
 }
@@ -513,6 +520,7 @@ impl Renderer {
         };
         draw(middle, 0, 0);
         draw(pick(r.key_pressed || on(Button::D.bit()), Layer::FingerD, Layer::FingerDPress), 0, 0);
+        draw(pick(on(Button::Space.bit()), Layer::FingerSpace, Layer::FingerSpacePress), 0, 0);
         draw(Layer::HandMouse, r.mx, r.my);
         draw(pick(on(Button::MouseLeft.bit()), Layer::FingerLeft, Layer::FingerLeftPress), r.mx, r.my);
         draw(pick(on(Button::MouseRight.bit()), Layer::FingerRight, Layer::FingerRightPress), r.mx, r.my);
@@ -634,7 +642,7 @@ mod tests {
         r.render(&f);
         let before = r.pixels().to_vec();
         f.pose.buttons = Button::MOUSE_MASK | Button::KEY_MASK;
-        f.pose.glow = [GLOW_STEPS; 6];
+        f.pose.glow = [GLOW_STEPS; BUTTONS];
         assert!(r.render(&f));
         assert_ne!(before, r.pixels());
         for &p in r.pixels() {
