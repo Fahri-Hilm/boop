@@ -1,0 +1,31 @@
+# Kontrak aset karakter boop — FJ_Dev
+# Layer 1024×1024 RGBA, canvas selaras.
+
+[canvas]
+width = 1024
+height = 1024
+
+draw_order = [
+  "body", "eyes", "mouth", "desk", "keyboard", "mouse", "hand_keyboard", "hand_mouse",
+]
+
+[mouse]
+mouse_range = 12
+file = "mouse.png"
+hand_file = "hand_mouse.png"
+
+[files]
+body = "body.png"
+eyes_open = "eyes_open.png"
+eyes_half = "eyes_half.png"
+eyes_closed = "eyes_closed.png"
+mouth_0 = "mouth_0.png"
+mouth_1 = "mouth_1.png"
+mouth_2 = "mouth_2.png"
+mouth_3 = "mouth_3.png"
+sleep = "sleep.png"
+desk = "desk.png"
+keyboard = "keyboard.png"
+hand_keyboard = "hand_keyboard.png"
+hand_keyboard_press = "hand_keyboard_press.png"
+hand_mouse = "hand_mouse.png"
