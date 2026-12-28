@@ -359,7 +359,7 @@ def without(hand, masks):
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
-# Keyboard hand: ring finger for A, middle finger for W/S, index finger for D.
+# A is on the viewer's left, D on the viewer's right, and W is nearest the viewer.
 kb_fingers = {
     "finger_a": ([(282, 790), (306, 790), (318, 820), (330, 860), (330, 890), (300, 890), (286, 850), (280, 815)], 790, 878),
     "finger_ws": ([(306, 790), (352, 790), (362, 820), (372, 860), (372, 892), (334, 892), (330, 860), (318, 820)], 790, 880),
@@ -378,8 +378,39 @@ for group, hand, masks in ((kb_fingers, hand_keyboard, kb_masks), (ms_fingers, h
         fingers[name + "_press"] = pressed
         masks.append(mask)
 
+def reach(name, new_tip, darken=0.0):
+    """Stretch or shorten a keyboard finger so its tip lands at `new_tip`."""
+    outline, root, tip = kb_fingers[name]
+    src_f = np.asarray(fingers[name]).astype(np.float32)
+    k = (tip - root) / (new_tip - root)
+    sy = np.where(YY > root, root + (YY - root) * k, YY)
+    sy = np.clip(np.round(sy).astype(int), 0, N - 1)
+    out = src_f[sy, XX].copy()
+    t = np.clip((YY - root) / (new_tip - root), 0, 1)
+    out[..., :3] *= (1 - darken * t)[..., None]
+    return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+
+# Fingers rest slightly raised above the WASD keys and reach down onto them when pressed.
+kb_poses = {
+    "finger_a": reach("finger_a", 846),
+    "finger_a_press": reach("finger_a", 868, 0.12),
+    "finger_ws": reach("finger_ws", 848),
+    "finger_ws_press": reach("finger_ws", 896, 0.12),
+    "finger_s_press": reach("finger_ws", 868, 0.12),
+    "finger_d": reach("finger_d", 846),
+    "finger_d_press": reach("finger_d", 868, 0.12),
+}
+fingers.update(kb_poses)
+
 full_kb, full_ms = hand_keyboard, hand_mouse
 hand_keyboard = without(full_kb, kb_masks)
+# Raise the little finger to match the other resting fingers.
+hk = np.asarray(hand_keyboard).astype(np.float32)
+pinky = (XX < 300) & (YY > 800)
+psy = np.clip(np.round(800 + (YY - 800) * 1.45).astype(int), 0, N - 1)
+hk[pinky] = hk[psy, XX][pinky]
+hand_keyboard = Image.fromarray(hk.astype(np.uint8), "RGBA")
 hand_mouse = without(full_ms, ms_masks)
 # The generic typing pose bends the remaining fingers only.
 hk = np.asarray(hand_keyboard).astype(np.float32)
@@ -393,10 +424,9 @@ try:
 except OSError:
     key_font = ImageFont.load_default()
 
-# A compact WASD cluster in the standard layout, sitting on the keyboard
-# right beside the hand and following the keyboard's perspective.
-KEY_W, KEY_H = 34, 24
-WASD = {"w": (492, 862), "a": (452, 890), "s": (490, 890), "d": (528, 890)}
+# WASD keys sit directly under the fingers that press them.
+KEY_W, KEY_H = 40, 26
+WASD = {"a": (316, 872), "s": (360, 872), "d": (404, 872), "w": (360, 902)}
 
 
 def keycap(letter, cx, cy, lit):
@@ -415,7 +445,7 @@ def keycap(letter, cx, cy, lit):
     d.polygon(shape(4), fill=side, outline=(22, 20, 22, 255), width=int(1.5 * s))
     d.polygon(shape(), fill=top, outline=(22, 20, 22, 255), width=int(1.5 * s))
     d.polygon(shape(-1, 3), fill=(255, 222, 120, 255) if lit else (88, 86, 90, 255))
-    d.text(((cx + skew / 2) * s, (cy - 1) * s), letter.upper(), font=key_font, fill=ink, anchor="mm")
+    d.text(((cx + skew / 2) * s, (cy + 3) * s), letter.upper(), font=key_font, fill=ink, anchor="mm")
     return finish(im)
 
 

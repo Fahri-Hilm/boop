@@ -50,7 +50,7 @@ Setiap lapisan adalah PNG transparan 1024×1024 yang sejajar. Urutan gambar dari
 | `mouse`, `hand_mouse` | 1 | Bergerak bersama mengikuti kursor |
 | `hand_keyboard` | diam, menekan | Menekan saat ada ketikan |
 | `finger_left`, `finger_right` | diam, menekan | Telunjuk untuk klik kiri, jari tengah untuk klik kanan |
-| `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari untuk tombol A, W/S, dan D |
+| `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari yang menekan tombol A, W/S, dan D tepat di bawahnya |
 | `key_w_lit` sampai `key_d_lit` | 4 | Tombol WASD yang menyala saat ditekan |
 | `mouse_left_lit`, `mouse_right_lit` | 2 | Tombol mouse yang menyala saat diklik |
 

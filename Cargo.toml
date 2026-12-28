@@ -1,6 +1,6 @@
 [package]
 name = "boop"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 authors = ["FJ_Dev"]
 description = "boop — transparent desktop character overlay for Windows"

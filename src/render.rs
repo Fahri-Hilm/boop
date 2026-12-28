@@ -52,9 +52,10 @@ enum Layer {
     KeyD,
     MouseLeftLit,
     MouseRightLit,
+    FingerSPress,
 }
 
-const LAYERS: [(Layer, &[u8]); 31] = [
+const LAYERS: [(Layer, &[u8]); 32] = [
     (Layer::Body, layer!("body")),
     (Layer::EyesOpen, layer!("eyes_open")),
     (Layer::EyesHalf, layer!("eyes_half")),
@@ -86,6 +87,7 @@ const LAYERS: [(Layer, &[u8]); 31] = [
     (Layer::KeyD, layer!("key_d_lit")),
     (Layer::MouseLeftLit, layer!("mouse_left_lit")),
     (Layer::MouseRightLit, layer!("mouse_right_lit")),
+    (Layer::FingerSPress, layer!("finger_s_press")),
 ];
 
 /// Highlight sprite for each `Button`.
@@ -502,11 +504,14 @@ impl Renderer {
         let on = |mask: u8| r.buttons & mask != 0;
         let pick = |down: bool, rest: Layer, press: Layer| if down { press } else { rest };
         draw(pick(r.key_pressed || on(Button::A.bit()), Layer::FingerA, Layer::FingerAPress), 0, 0);
-        draw(
-            pick(r.key_pressed || on(Button::W.bit() | Button::S.bit()), Layer::FingerWs, Layer::FingerWsPress),
-            0,
-            0,
-        );
+        let middle = if on(Button::W.bit()) {
+            Layer::FingerWsPress
+        } else if on(Button::S.bit()) || r.key_pressed {
+            Layer::FingerSPress
+        } else {
+            Layer::FingerWs
+        };
+        draw(middle, 0, 0);
         draw(pick(r.key_pressed || on(Button::D.bit()), Layer::FingerD, Layer::FingerDPress), 0, 0);
         draw(Layer::HandMouse, r.mx, r.my);
         draw(pick(on(Button::MouseLeft.bit()), Layer::FingerLeft, Layer::FingerLeftPress), r.mx, r.my);
