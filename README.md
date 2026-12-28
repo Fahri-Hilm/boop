@@ -37,7 +37,7 @@ boop dibuat untuk streamer dan gamer yang ingin overlay hidup di desktop atau di
 | 🪟 | **Overlay transparan** | Selalu di atas, tembus klik, bisa digeser, dikunci, diubah ukuran dan transparansinya. Mendukung multi-monitor. |
 | ⌨️ | **Reaksi keyboard** | Tangan karakter menekan keyboard setiap kali kamu mengetik. |
 | 🖱️ | **Reaksi mouse** | Tangan dan mouse karakter ikut bergeser searah gerakan kursor. |
-| 👆 | **Klik mouse** | Jari telunjuk menekan saat klik kiri dan jari tengah saat klik kanan, disertai efek cahaya. |
+| 👆 | **Klik mouse** | Jari telunjuk menekan saat klik kiri dan jari tengah saat klik kanan, lalu tombol mouse yang ditekan ikut menyala. |
 | 🎮 | **WASD** | Setiap tombol W, A, S, dan D menggerakkan jarinya sendiri dan menyalakan tombolnya di keyboard. |
 | 🎙️ | **Mulut reaktif suara** | Pilih mikrofonmu, lalu mulut bergerak mengikuti volume suara. Ada noise gate, sensitivitas, dan smoothing. |
 | 😴 | **Perilaku hidup** | Bernapas, berkedip, mengantuk, tidur, dan bangun sendiri. |

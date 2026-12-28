@@ -36,7 +36,7 @@ Setiap ketikan membuat tangan karakter menekan keyboard. Ketikan yang beruntun m
 
 <img src="images/story_mouse.png" alt="Mouse" width="420">
 
-Tangan dan mouse bergeser mengikuti arah gerakan kursor, lalu kembali ke tengah saat mouse diam. Klik kiri menekan jari telunjuk dengan cahaya emas, dan klik kanan menekan jari tengah dengan cahaya biru.
+Tangan dan mouse bergeser mengikuti arah gerakan kursor, lalu kembali ke tengah saat mouse diam. Klik kiri menekan jari telunjuk dan menyalakan tombol kiri mouse, sedangkan klik kanan menekan jari tengah dan menyalakan tombol kanan mouse.
 
 ## 04 · Bicara
 

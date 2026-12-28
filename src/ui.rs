@@ -613,7 +613,7 @@ impl SettingsApp {
             });
             toggle(ui, &mut cfg.input.finger_clicks, "Gerakan jari untuk klik mouse dan WASD");
             ui.add_enabled_ui(cfg.input.finger_clicks, |ui| {
-                toggle(ui, &mut cfg.input.click_effects, "Efek cahaya saat klik dan WASD");
+                toggle(ui, &mut cfg.input.click_effects, "Nyalakan tombol mouse dan WASD saat ditekan");
             });
             hint(ui, &format!("Jangkauan gerak mouse karakter: {:.0} px.", st.mouse_range));
             hint(ui, "boop hanya memakai aktivitas, klik mouse, dan tombol WASD untuk animasi. Tidak ada ketikan yang disimpan atau dicatat.");

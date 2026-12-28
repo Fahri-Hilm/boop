@@ -52,6 +52,7 @@ Setiap lapisan adalah PNG transparan 1024×1024 yang sejajar. Urutan gambar dari
 | `finger_left`, `finger_right` | diam, menekan | Telunjuk untuk klik kiri, jari tengah untuk klik kanan |
 | `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari untuk tombol A, W/S, dan D |
 | `key_w_lit` sampai `key_d_lit` | 4 | Tombol WASD yang menyala saat ditekan |
+| `mouse_left_lit`, `mouse_right_lit` | 2 | Tombol mouse yang menyala saat diklik |
 
 Definisi lengkapnya ada di [`character.toml`](../assets/characters/fj/character.toml).
 
