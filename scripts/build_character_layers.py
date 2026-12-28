@@ -334,12 +334,88 @@ py = np.clip((YY - 9 * bend).astype(int), 0, N - 1)
 press = hk[py, XX].copy()
 hand_keyboard_press = Image.fromarray(press.astype(np.uint8), "RGBA")
 
+# ---------------------------------------------------------------- individual fingers
+def split_finger(hand, outline, root, tip, depth=14):
+    """Cut one finger out of `hand` and return (rest, pressed, mask)."""
+    arr = np.asarray(hand).astype(np.float32)
+    region = poly(outline)
+    ramp = np.clip((YY - root) / 14, 0, 1)
+    m = region * ramp
+    rest = arr.copy()
+    rest[..., 3] = arr[..., 3] * m
+    # Pressed: the finger bends down from its root and darkens slightly.
+    t = np.clip((YY - root) / (tip - root), 0, 1)
+    sy = np.clip((YY - depth * t).astype(int), 0, N - 1)
+    pressed = rest[sy, XX].copy()
+    pressed[..., :3] *= (1 - 0.16 * t)[..., None]
+    return (Image.fromarray(rest.astype(np.uint8), "RGBA"),
+            Image.fromarray(pressed.astype(np.uint8), "RGBA"), region * (YY >= root + 14))
+
+
+def without(hand, masks):
+    arr = np.asarray(hand).astype(np.float32)
+    cut = np.maximum.reduce(masks)
+    arr[..., 3] *= 1 - cut
+    return Image.fromarray(arr.astype(np.uint8), "RGBA")
+
+
+# Keyboard hand: ring finger for A, middle finger for W/S, index finger for D.
+kb_fingers = {
+    "finger_a": ([(282, 790), (306, 790), (318, 820), (330, 860), (330, 890), (300, 890), (286, 850), (280, 815)], 790, 878),
+    "finger_ws": ([(306, 790), (352, 790), (362, 820), (372, 860), (372, 892), (334, 892), (330, 860), (318, 820)], 790, 880),
+    "finger_d": ([(352, 790), (402, 790), (410, 820), (416, 850), (414, 872), (384, 872), (378, 840), (362, 810)], 790, 862),
+}
+ms_fingers = {
+    "finger_left": ([(728, 815), (768, 815), (760, 840), (754, 880), (750, 916), (716, 916), (718, 880), (722, 840)], 815, 910),
+    "finger_right": ([(778, 815), (818, 815), (822, 845), (816, 885), (808, 932), (772, 932), (774, 890), (782, 850)], 815, 925),
+}
+fingers = {}
+kb_masks, ms_masks = [], []
+for group, hand, masks in ((kb_fingers, hand_keyboard, kb_masks), (ms_fingers, hand_mouse, ms_masks)):
+    for name, (outline, root, tip) in group.items():
+        rest, pressed, mask = split_finger(hand, outline, root, tip)
+        fingers[name] = rest
+        fingers[name + "_press"] = pressed
+        masks.append(mask)
+
+full_kb, full_ms = hand_keyboard, hand_mouse
+hand_keyboard = without(full_kb, kb_masks)
+hand_mouse = without(full_ms, ms_masks)
+# The generic typing pose bends the remaining fingers only.
+hk = np.asarray(hand_keyboard).astype(np.float32)
+hand_keyboard_press = Image.fromarray(hk[py, XX].astype(np.uint8), "RGBA")
+
+# ---------------------------------------------------------------- WASD keycaps
+from PIL import ImageFont
+
+try:
+    key_font = ImageFont.truetype("segoeuib.ttf", 22 * 4)
+except OSError:
+    key_font = ImageFont.load_default()
+
+# Lit keycaps appear only while a key is held, beside the finger pressing it.
+WASD = {"w": (356, 904), "a": (310, 904), "s": (356, 938), "d": (404, 904)}
+
+
+def keycap(letter, cx, cy):
+    im, d, s = painter()
+    hw, hh = 18, 15
+    box = [(cx - hw) * s, (cy - hh) * s, (cx + hw) * s, (cy + hh) * s]
+    d.rounded_rectangle(box, radius=5 * s, fill=(255, 210, 84, 255), outline=(255, 248, 210, 255), width=2 * s)
+    d.text((cx * s, cy * s), letter.upper(), font=key_font, fill=(70, 44, 10, 255), anchor="mm")
+    return finish(im)
+
+
+for k, (cx, cy) in WASD.items():
+    fingers[f"key_{k}_lit"] = keycap(k, cx, cy)
+
 layers = {
     "body": rgba(body_rgb, body_a),
     "eyes_open": eyes_open, "eyes_half": eyes_half, "eyes_closed": eyes_closed,
     **{f"mouth_{i}": m for i, m in enumerate(mouths)},
     "sleep": sleep, "desk": desk, "keyboard": keyboard, "mouse": mouse,
     "hand_keyboard": hand_keyboard, "hand_keyboard_press": hand_keyboard_press, "hand_mouse": hand_mouse,
+    **fingers,
 }
 for name, img in layers.items():
     img.save(OUT / f"{name}.png", optimize=True)
@@ -356,7 +432,11 @@ def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleeping=False):
     c.alpha_composite(layers["keyboard"])
     c.alpha_composite(layers["mouse"], off)
     c.alpha_composite(layers["hand_keyboard_press" if press else "hand_keyboard"])
+    for f in kb_fingers:
+        c.alpha_composite(layers[f + "_press" if press else f])
     c.alpha_composite(layers["hand_mouse"], off)
+    for f in ms_fingers:
+        c.alpha_composite(layers[f], off)
     return c
 
 

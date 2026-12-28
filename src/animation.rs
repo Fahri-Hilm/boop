@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::behavior::State;
+use crate::input::Button;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -59,7 +60,13 @@ pub struct Pose {
     pub breath: i16,
     pub mouse_x: i16,
     pub mouse_y: i16,
+    /// Buttons whose finger is currently pressed.
+    pub buttons: u8,
+    /// Glow strength per button, 0..=GLOW_STEPS.
+    pub glow: [u8; 6],
 }
+
+pub const GLOW_STEPS: u8 = 8;
 
 #[derive(Debug, Clone, Copy)]
 pub struct AnimationSettings {
@@ -69,6 +76,7 @@ pub struct AnimationSettings {
     pub mouse_range: f32,
     pub mouse_sensitivity: f32,
     pub mode: AnimationOverride,
+    pub click_effects: bool,
 }
 
 impl Default for AnimationSettings {
@@ -80,6 +88,7 @@ impl Default for AnimationSettings {
             mouse_range: 24.0,
             mouse_sensitivity: 1.0,
             mode: AnimationOverride::Auto,
+            click_effects: true,
         }
     }
 }
@@ -91,7 +100,13 @@ pub struct AnimationInput {
     pub mouse_dy: f32,
     pub mouth: u8,
     pub woke: bool,
+    pub pressed: u8,
+    pub held: u8,
 }
+
+const BUTTON_MIN_TIME: f32 = 0.12;
+const GLOW_FADE: f32 = 0.28;
+const GLOW_HOLD: f32 = 0.6;
 
 const PRESS_TIME: f32 = 0.07;
 const RELEASE_TIME: f32 = 0.05;
@@ -113,6 +128,8 @@ pub struct Animator {
     wake_left: f32,
     demo_t: f32,
     demo_next_key: f32,
+    button_min: [f32; 6],
+    glow: [f32; 6],
     pose: Pose,
 }
 
@@ -133,6 +150,8 @@ impl Animator {
             wake_left: 0.0,
             demo_t: 0.0,
             demo_next_key: 0.0,
+            button_min: [0.0; 6],
+            glow: [0.0; 6],
             pose: Pose::default(),
         }
     }
@@ -165,6 +184,8 @@ impl Animator {
             || self.queued_presses > 0
             || self.blink_t.is_some()
             || self.wake_left > 0.0
+            || self.button_min.iter().any(|&t| t > 0.0)
+            || self.glow.iter().any(|&g| g > 0.0 && (g - GLOW_HOLD).abs() > f32::EPSILON)
             || self.mouse_idle < 1.2 && (self.mouse_target != (0.0, 0.0) || self.mouse_pos != (0.0, 0.0))
             || (self.mouse_pos.0 - self.mouse_target.0).abs() > 0.5
             || (self.mouse_pos.1 - self.mouse_target.1).abs() > 0.5
@@ -186,6 +207,39 @@ impl Animator {
         };
 
         let mut key_events = input.key_events;
+        let (pressed, held) = if mode == AnimationOverride::Auto && !sleeping {
+            (input.pressed, input.held)
+        } else {
+            (0, 0)
+        };
+        // WASD keys move their own finger instead of the whole hand.
+        if held & Button::KEY_MASK != 0 || pressed & Button::KEY_MASK != 0 {
+            key_events = 0;
+        }
+        let mut buttons = 0u8;
+        let mut glow = [0u8; 6];
+        for b in Button::ALL {
+            let i = b as usize;
+            let bit = b.bit();
+            if pressed & bit != 0 {
+                self.button_min[i] = BUTTON_MIN_TIME;
+                self.glow[i] = 1.0;
+            } else {
+                self.button_min[i] = (self.button_min[i] - dt).max(0.0);
+                let floor = if held & bit != 0 { GLOW_HOLD } else { 0.0 };
+                self.glow[i] = (self.glow[i] - dt / GLOW_FADE).max(floor);
+            }
+            if mode != AnimationOverride::Auto || sleeping {
+                self.button_min[i] = 0.0;
+                self.glow[i] = 0.0;
+            }
+            if held & bit != 0 || self.button_min[i] > 0.0 {
+                buttons |= bit;
+            }
+            if s.click_effects {
+                glow[i] = (self.glow[i] * GLOW_STEPS as f32).round() as u8;
+            }
+        }
         let mut mouth = input.mouth.min(3);
         let (mut mdx, mut mdy) = (input.mouse_dx, input.mouse_dy);
         match mode {
@@ -317,6 +371,8 @@ impl Animator {
                 breath,
                 mouse_x: self.mouse_pos.0.round() as i16,
                 mouse_y: self.mouse_pos.1.round() as i16,
+                buttons: 0,
+                glow: [0; 6],
             }
         } else {
             Pose {
@@ -327,6 +383,8 @@ impl Animator {
                 breath,
                 mouse_x: self.mouse_pos.0.round() as i16,
                 mouse_y: self.mouse_pos.1.round() as i16,
+                buttons,
+                glow,
             }
         };
         self.pose
@@ -372,6 +430,34 @@ mod tests {
         }
         assert!(seen_release && seen_second);
         assert!(!a.pose().key_pressed);
+    }
+
+    #[test]
+    fn buttons_press_and_glow() {
+        let mut a = anim();
+        let bit = Button::MouseLeft.bit();
+        let p = a.update(0.016, State::Mouse, AnimationInput { pressed: bit, held: bit, ..Default::default() });
+        assert_eq!(p.buttons, bit);
+        assert_eq!(p.glow[Button::MouseLeft as usize], GLOW_STEPS);
+        for _ in 0..60 {
+            a.update(0.016, State::Mouse, AnimationInput { held: bit, ..Default::default() });
+        }
+        assert_eq!(a.pose().buttons, bit);
+        assert!(a.pose().glow[0] > 0);
+        for _ in 0..60 {
+            a.update(0.016, State::Idle, AnimationInput::default());
+        }
+        assert_eq!(a.pose().buttons, 0);
+        assert_eq!(a.pose().glow, [0; 6]);
+    }
+
+    #[test]
+    fn quick_click_stays_visible() {
+        let mut a = anim();
+        let bit = Button::D.bit();
+        let p = a.update(0.016, State::Typing, AnimationInput { key_events: 1, pressed: bit, ..Default::default() });
+        assert_eq!(p.buttons, bit);
+        assert!(!p.key_pressed);
     }
 
     #[test]

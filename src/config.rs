@@ -103,6 +103,10 @@ pub struct InputConfig {
     pub mouse_sensitivity: f32,
     /// Minimum accumulated mouse movement (raw counts) before reacting.
     pub mouse_threshold: f32,
+    /// Animate fingers for mouse clicks and the WASD keys.
+    pub finger_clicks: bool,
+    /// Show a glow when clicking or pressing WASD.
+    pub click_effects: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -199,6 +203,8 @@ impl Default for InputConfig {
             mouse_enabled: true,
             mouse_sensitivity: 1.0,
             mouse_threshold: 6.0,
+            finger_clicks: true,
+            click_effects: true,
         }
     }
 }
