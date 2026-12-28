@@ -30,7 +30,7 @@ Karakter duduk di meja, bernapas pelan, dan berkedip secara acak. Ini keadaan da
 
 <img src="images/story_typing.png" alt="Mengetik" width="420">
 
-Setiap ketikan membuat tangan karakter menekan keyboard. Ketikan yang beruntun menghasilkan gerakan menekan yang berulang. Saat W, A, S, atau D ditekan, jari yang sesuai bergerak sendiri dan tombolnya menyala.
+Setiap ketikan membuat tangan karakter menekan keyboard. Ketikan yang beruntun menghasilkan gerakan menekan yang berulang. Saat W, A, S, atau D ditekan, jari yang sesuai bergerak sendiri dan tombolnya menyala. Saat spasi ditekan, jempol menekan tombol spasi.
 
 ## 03 · Mouse
 

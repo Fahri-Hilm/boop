@@ -38,7 +38,7 @@ boop dibuat untuk streamer dan gamer yang ingin overlay hidup di desktop atau di
 | ⌨️ | **Reaksi keyboard** | Tangan karakter menekan keyboard setiap kali kamu mengetik. |
 | 🖱️ | **Reaksi mouse** | Tangan dan mouse karakter ikut bergeser searah gerakan kursor. |
 | 👆 | **Klik mouse** | Jari telunjuk menekan saat klik kiri dan jari tengah saat klik kanan, lalu tombol mouse yang ditekan ikut menyala. |
-| 🎮 | **WASD** | Setiap tombol W, A, S, dan D menggerakkan jarinya sendiri dan menyalakan tombolnya di keyboard. |
+| 🎮 | **WASD dan spasi** | Setiap tombol W, A, S, dan D ditekan oleh jarinya sendiri, spasi ditekan oleh jempol, dan tombol yang ditekan menyala di keyboard. |
 | 🎙️ | **Mulut reaktif suara** | Pilih mikrofonmu, lalu mulut bergerak mengikuti volume suara. Ada noise gate, sensitivitas, dan smoothing. |
 | 😴 | **Perilaku hidup** | Bernapas, berkedip, mengantuk, tidur, dan bangun sendiri. |
 | ⚙️ | **Pengaturan lengkap** | Dasbor, Karakter, Input & Hotkey, Audio, Overlay, dan Performa. |
@@ -135,7 +135,7 @@ flowchart LR
 ## Privasi
 
 - Audio mikrofon hanya dipakai untuk menghitung volume. Audio tidak direkam, disimpan, atau dikirim ke mana pun.
-- Keyboard dibaca sebagai aktivitas. Hanya tombol WASD dan klik kiri/kanan mouse yang dibedakan untuk animasi jari, dan tidak ada ketikan yang disimpan atau dicatat.
+- Keyboard dibaca sebagai aktivitas. Hanya tombol WASD, spasi, dan klik kiri/kanan mouse yang dibedakan untuk animasi jari, dan tidak ada ketikan yang disimpan atau dicatat.
 - Reaksi keyboard, mouse, dan mikrofon bisa dimatikan kapan saja.
 - boop tidak membaca memori game dan tidak melakukan injeksi ke proses lain.
 

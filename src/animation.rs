@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::behavior::State;
-use crate::input::Button;
+use crate::input::{Button, BUTTONS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -63,7 +63,7 @@ pub struct Pose {
     /// Buttons whose finger is currently pressed.
     pub buttons: u8,
     /// Glow strength per button, 0..=GLOW_STEPS.
-    pub glow: [u8; 6],
+    pub glow: [u8; BUTTONS],
 }
 
 pub const GLOW_STEPS: u8 = 8;
@@ -128,8 +128,8 @@ pub struct Animator {
     wake_left: f32,
     demo_t: f32,
     demo_next_key: f32,
-    button_min: [f32; 6],
-    glow: [f32; 6],
+    button_min: [f32; BUTTONS],
+    glow: [f32; BUTTONS],
     pose: Pose,
 }
 
@@ -150,8 +150,8 @@ impl Animator {
             wake_left: 0.0,
             demo_t: 0.0,
             demo_next_key: 0.0,
-            button_min: [0.0; 6],
-            glow: [0.0; 6],
+            button_min: [0.0; BUTTONS],
+            glow: [0.0; BUTTONS],
             pose: Pose::default(),
         }
     }
@@ -217,7 +217,7 @@ impl Animator {
             key_events = 0;
         }
         let mut buttons = 0u8;
-        let mut glow = [0u8; 6];
+        let mut glow = [0u8; BUTTONS];
         for b in Button::ALL {
             let i = b as usize;
             let bit = b.bit();
@@ -372,7 +372,7 @@ impl Animator {
                 mouse_x: self.mouse_pos.0.round() as i16,
                 mouse_y: self.mouse_pos.1.round() as i16,
                 buttons: 0,
-                glow: [0; 6],
+                glow: [0; BUTTONS],
             }
         } else {
             Pose {
@@ -448,7 +448,7 @@ mod tests {
             a.update(0.016, State::Idle, AnimationInput::default());
         }
         assert_eq!(a.pose().buttons, 0);
-        assert_eq!(a.pose().glow, [0; 6]);
+        assert_eq!(a.pose().glow, [0; BUTTONS]);
     }
 
     #[test]

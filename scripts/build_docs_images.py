@@ -45,6 +45,7 @@ def compose(eyes="eyes_open", mouth=0, press=False, off=(0, 0), sleep=False):
     c.alpha_composite(L["hand_keyboard_press" if press else "hand_keyboard"])
     for f, down in (("finger_a", "finger_a_press"), ("finger_ws", "finger_s_press"), ("finger_d", "finger_d_press")):
         c.alpha_composite(L[down if press else f])
+    c.alpha_composite(L["finger_space"])
     c.alpha_composite(shifted(L["hand_mouse"], off))
     for f in ("finger_left", "finger_right"):
         c.alpha_composite(shifted(L[f], off))

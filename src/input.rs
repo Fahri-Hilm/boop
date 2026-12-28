@@ -1,4 +1,4 @@
-//! Raw Input capture. Only activity, the WASD keys and the left/right mouse buttons
+//! Raw Input capture. Only activity, the WASD and space keys and the left/right mouse buttons
 //! are observed. Nothing is stored or logged.
 
 use std::mem::size_of;
@@ -25,12 +25,23 @@ pub enum Button {
     A,
     S,
     D,
+    Space,
 }
 
+pub const BUTTONS: usize = 7;
+
 impl Button {
-    pub const ALL: [Button; 6] = [Button::MouseLeft, Button::MouseRight, Button::W, Button::A, Button::S, Button::D];
-    pub const MOUSE_MASK: u8 = 0b00_0011;
-    pub const KEY_MASK: u8 = 0b11_1100;
+    pub const ALL: [Button; BUTTONS] = [
+        Button::MouseLeft,
+        Button::MouseRight,
+        Button::W,
+        Button::A,
+        Button::S,
+        Button::D,
+        Button::Space,
+    ];
+    pub const MOUSE_MASK: u8 = 0b000_0011;
+    pub const KEY_MASK: u8 = 0b111_1100;
 
     pub const fn bit(self) -> u8 {
         1 << self as u8
@@ -42,6 +53,7 @@ impl Button {
             0x41 => Some(Button::A),
             0x53 => Some(Button::S),
             0x44 => Some(Button::D),
+            0x20 => Some(Button::Space),
             _ => None,
         }
     }

@@ -138,6 +138,11 @@ ms_outline = [(670, 860), (680, 815), (700, 780), (730, 760), (755, 740), (770, 
 hand_kb = hand_mask(kb_outline, None)
 hand_ms = hand_mask(ms_outline, None)
 
+# Trim desk pixels that were picked up beside the thumb.
+beside_thumb = poly([(404, 760), (470, 760), (470, 845), (452, 845), (451, 826), (447, 815), (435, 805),
+                     (433, 793), (425, 783), (413, 771)])
+hand_kb = hand_kb * (1 - beside_thumb)
+
 # ---------------------------------------------------------------- face
 eye_l = poly([(418, 228), (440, 218), (470, 217), (490, 224), (499, 236), (480, 247), (450, 249), (428, 241)])
 eye_r = poly([(535, 236), (545, 223), (565, 217), (595, 218), (615, 228), (604, 241), (580, 249), (552, 247)])
@@ -393,22 +398,31 @@ def reach(name, new_tip, darken=0.0):
 
 # Fingers rest slightly raised above the WASD keys and reach down onto them when pressed.
 kb_poses = {
-    "finger_a": reach("finger_a", 846),
-    "finger_a_press": reach("finger_a", 868, 0.12),
-    "finger_ws": reach("finger_ws", 848),
-    "finger_ws_press": reach("finger_ws", 896, 0.12),
-    "finger_s_press": reach("finger_ws", 868, 0.12),
-    "finger_d": reach("finger_d", 846),
-    "finger_d_press": reach("finger_d", 868, 0.12),
+    "finger_a": reach("finger_a", 858),
+    "finger_a_press": reach("finger_a", 876, 0.12),
+    "finger_ws": reach("finger_ws", 860),
+    "finger_ws_press": reach("finger_ws", 895, 0.12),
+    "finger_s_press": reach("finger_ws", 876, 0.12),
+    "finger_d": reach("finger_d", 858),
+    "finger_d_press": reach("finger_d", 876, 0.12),
 }
 fingers.update(kb_poses)
+
+# Thumb for the space bar.
+thumb_outline = [(398, 772), (412, 772), (424, 784), (432, 794), (434, 806), (446, 816), (450, 826),
+                 (444, 836), (424, 836), (412, 822), (408, 805), (402, 788)]
+thumb_rest, _, thumb_mask = split_finger(hand_keyboard, thumb_outline, 772, 834)
+kb_fingers["finger_space"] = (thumb_outline, 772, 834)
+fingers["finger_space"] = thumb_rest
+fingers["finger_space_press"] = reach("finger_space", 850, 0.12)
+kb_masks.append(thumb_mask)
 
 full_kb, full_ms = hand_keyboard, hand_mouse
 hand_keyboard = without(full_kb, kb_masks)
 # Raise the little finger to match the other resting fingers.
 hk = np.asarray(hand_keyboard).astype(np.float32)
 pinky = (XX < 300) & (YY > 800)
-psy = np.clip(np.round(800 + (YY - 800) * 1.45).astype(int), 0, N - 1)
+psy = np.clip(np.round(800 + (YY - 800) * 1.25).astype(int), 0, N - 1)
 hk[pinky] = hk[psy, XX][pinky]
 hand_keyboard = Image.fromarray(hk.astype(np.uint8), "RGBA")
 hand_mouse = without(full_ms, ms_masks)
@@ -416,42 +430,91 @@ hand_mouse = without(full_ms, ms_masks)
 hk = np.asarray(hand_keyboard).astype(np.float32)
 hand_keyboard_press = Image.fromarray(hk[py, XX].astype(np.uint8), "RGBA")
 
-# ---------------------------------------------------------------- WASD keycaps
+# ---------------------------------------------------------------- keyboard layout
+# A standard QWERTY layout seen from the front of the character: the space row is
+# nearest the character and the number row is nearest the viewer.
 from PIL import ImageFont
 
-try:
-    key_font = ImageFont.truetype("segoeuib.ttf", 17 * 4)
-except OSError:
-    key_font = ImageFont.load_default()
+LAYOUT = [
+    [("CTRL", 1.25), ("WIN", 1.25), ("ALT", 1.25), ("SPACE", 6.25), ("ALT", 1.25), ("FN", 1.25), ("MENU", 1.25), ("CTRL", 1.25)],
+    [("SHIFT", 2.25)] + [(c, 1) for c in "ZXCVBNM,./"] + [("SHIFT", 2.75)],
+    [("CAPS", 1.75)] + [(c, 1) for c in "ASDFGHJKL;'"] + [("ENTER", 2.25)],
+    [("TAB", 1.5)] + [(c, 1) for c in "QWERTYUIOP[]"] + [("\\", 1.5)],
+    [(c, 1) for c in "`1234567890-="] + [("BKSP", 2)],
+]
+UNIT = 44.0
+ROW_H = 19.0
+TOP = 833.0
+# A sits under the left finger of the group.
+ORIGIN_X = 316 - (1.75 + 0.5) * UNIT
+KB_LEFT, KB_RIGHT = 160, 660
 
-# WASD keys sit directly under the fingers that press them.
-KEY_W, KEY_H = 40, 26
-WASD = {"a": (316, 872), "s": (360, 872), "d": (404, 872), "w": (360, 902)}
+
+def kb_x(x, y):
+    """Follow the keyboard's perspective."""
+    t = (y - 820) / 110
+    return 410 + (x - 410) * (0.94 + 0.08 * t)
 
 
-def keycap(letter, cx, cy, lit):
+def key_quad(x0, x1, y0, y1, inset=1.2):
+    x0, x1, y0, y1 = x0 + inset, x1 - inset, y0 + inset, y1 - inset
+    return [(kb_x(x0, y0), y0), (kb_x(x1, y0), y0), (kb_x(x1, y1), y1), (kb_x(x0, y1), y1)]
+
+
+def load_font(px):
+    try:
+        return ImageFont.truetype("segoeuib.ttf", int(px * 4))
+    except OSError:
+        return ImageFont.load_default()
+
+
+small_font, mid_font = load_font(9), load_font(13)
+
+
+def draw_key(d, s, label, quad, lit=False, accent=False):
+    q = [(x * s, y * s) for x, y in quad]
+    side = [(x, y + 2.5 * s) for x, y in q]
+    d.polygon(side, fill=(170, 116, 28, 255) if lit else (26, 26, 30, 255))
+    d.polygon(q, fill=(255, 214, 96, 255) if lit else (70, 68, 72, 255), outline=(22, 20, 22, 255), width=int(1.2 * s))
+    cx = sum(p[0] for p in quad) / 4
+    cy = sum(p[1] for p in quad) / 4
+    if label:
+        ink = (58, 36, 12, 255) if lit else (232, 192, 90, 255) if accent else (150, 146, 142, 255)
+        f = mid_font if accent and len(label) == 1 else small_font
+        d.text((cx * s, (cy + (1.5 if accent else 0)) * s), label, font=f, fill=ink, anchor="mm")
+
+
+board, bd, bs = painter()
+# Cover the old keys with a clean keyboard bed.
+bed = [(214, 832), (640, 836), (664, 930), (166, 924)]
+bd.polygon([(x * bs, y * bs) for x, y in bed], fill=(40, 40, 44, 255))
+keys = {}
+for r, row in enumerate(LAYOUT):
+    y0 = TOP + r * ROW_H
+    x = ORIGIN_X
+    for i, (label, wdt) in enumerate(row):
+        x0, x1 = x, x + wdt * UNIT
+        x = x1
+        if i == 0:
+            x0 = KB_LEFT
+        # Clip keys that run past the keyboard edges.
+        cx0, cx1 = max(x0, KB_LEFT), min(x1, KB_RIGHT)
+        if cx1 - cx0 < 8:
+            continue
+        quad = key_quad(cx0, cx1, y0, y0 + ROW_H)
+        accent = label in ("W", "A", "S", "D", "SPACE")
+        draw_key(bd, bs, label if cx1 - cx0 > 20 else "", quad, accent=accent)
+        if accent:
+            keys[label.lower()] = quad
+board = finish(board)
+bed_mask = poly(bed)
+ba = np.asarray(board).copy()
+ba[..., 3] = (ba[..., 3] * bed_mask).astype(np.uint8)
+keyboard.alpha_composite(Image.fromarray(ba, "RGBA"))
+for name, quad in keys.items():
     im, d, s = painter()
-    hw, hh = KEY_W / 2, KEY_H / 2
-    skew = (cx - 410) * 0.06
-
-    def shape(dy=0.0, inset=0.0):
-        pts = [(cx - hw + skew + inset, cy - hh + dy + inset), (cx + hw + skew - inset, cy - hh + dy + inset),
-               (cx + hw - inset, cy + hh + dy - inset), (cx - hw + inset, cy + hh + dy - inset)]
-        return [(x * s, y * s) for x, y in pts]
-
-    top = (246, 196, 72, 255) if lit else (74, 72, 76, 255)
-    side = (176, 120, 30, 255) if lit else (34, 34, 38, 255)
-    ink = (58, 36, 12, 255) if lit else (214, 178, 86, 255)
-    d.polygon(shape(4), fill=side, outline=(22, 20, 22, 255), width=int(1.5 * s))
-    d.polygon(shape(), fill=top, outline=(22, 20, 22, 255), width=int(1.5 * s))
-    d.polygon(shape(-1, 3), fill=(255, 222, 120, 255) if lit else (88, 86, 90, 255))
-    d.text(((cx + skew / 2) * s, (cy + 3) * s), letter.upper(), font=key_font, fill=ink, anchor="mm")
-    return finish(im)
-
-
-for k, (cx, cy) in WASD.items():
-    keyboard.alpha_composite(keycap(k, cx, cy, False))
-    fingers[f"key_{k}_lit"] = keycap(k, cx, cy, True)
+    draw_key(d, s, name.upper(), quad, lit=True, accent=True)
+    fingers[f"key_{name}_lit"] = finish(im)
 
 # ---------------------------------------------------------------- mouse button highlights
 def mouse_button(left, color):

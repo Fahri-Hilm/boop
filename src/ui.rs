@@ -611,12 +611,12 @@ impl SettingsApp {
                 slider(ui, "Sensitivitas mouse", &mut cfg.input.mouse_sensitivity, 0.1..=5.0, "x");
                 slider(ui, "Ambang gerak mouse", &mut cfg.input.mouse_threshold, 0.0..=100.0, "");
             });
-            toggle(ui, &mut cfg.input.finger_clicks, "Gerakan jari untuk klik mouse dan WASD");
+            toggle(ui, &mut cfg.input.finger_clicks, "Gerakan jari untuk klik mouse, WASD, dan spasi");
             ui.add_enabled_ui(cfg.input.finger_clicks, |ui| {
-                toggle(ui, &mut cfg.input.click_effects, "Nyalakan tombol mouse dan WASD saat ditekan");
+                toggle(ui, &mut cfg.input.click_effects, "Nyalakan tombol mouse, WASD, dan spasi saat ditekan");
             });
             hint(ui, &format!("Jangkauan gerak mouse karakter: {:.0} px.", st.mouse_range));
-            hint(ui, "boop hanya memakai aktivitas, klik mouse, dan tombol WASD untuk animasi. Tidak ada ketikan yang disimpan atau dicatat.");
+            hint(ui, "boop hanya memakai aktivitas, klik mouse, serta tombol WASD dan spasi untuk animasi. Tidak ada ketikan yang disimpan atau dicatat.");
         });
         card(ui, "Hotkey global", |ui| {
             toggle(ui, &mut cfg.hotkeys.enabled, "Aktifkan hotkey global");
