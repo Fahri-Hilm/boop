@@ -95,21 +95,21 @@ paste_char(b, compose(), 600, (880, 24))
 d.text((90, 120), "DESKTOP CHARACTER OVERLAY", font=font(24, "b"), fill=GOLD)
 d.text((82, 140), "boop", font=font(190, "b"), fill=TEXT)
 d.text((92, 380), "by FJ_Dev", font=font(40, "b"), fill=GOLD)
-d.text((92, 440), "Ikut mengetik, menggerakkan mouse, dan bicara bersamamu.", font=font(24), fill=MUTED)
+d.text((92, 440), "Types, moves the mouse, and talks along with you.", font=font(24), fill=MUTED)
 x = 92
-for t in ("Keyboard", "Mouse", "Mikrofon", "Windows"):
+for t in ("Keyboard", "Mouse", "Microphone", "Windows"):
     x = pill(d, (x, 500), t, font(20, "b"))
 d.rectangle([0, H - 8, W, H], fill=GOLD)
 b.convert("RGB").save(OUT / "banner.png", optimize=True)
 
 # Storyboard panels
 scenes = [
-    ("idle", "01", "Santai", "Bernapas pelan dan sesekali berkedip.", compose(), None),
-    ("typing", "02", "Mengetik", "Tangan menekan keyboard saat kamu mengetik.", compose(press=True), "kb"),
-    ("mouse", "03", "Mouse", "Tangan dan mouse ikut arah gerakan kursor.", compose(off=(12, 4)), "ms"),
-    ("talking", "04", "Bicara", "Mulut terbuka mengikuti kerasnya suaramu.", compose(mouth=3), "mic"),
-    ("sleep", "05", "Tidur", "Mengantuk lalu tertidur saat lama tidak ada aktivitas.", compose(sleep=True), None),
-    ("wake", "06", "Bangun", "Langsung terbangun saat ada input atau suara.", compose(eyes="eyes_half", mouth=1), "wake"),
+    ("idle", "01", "Idle", "Breathes slowly and blinks now and then.", compose(), None),
+    ("typing", "02", "Typing", "The hand presses the keyboard as you type.", compose(press=True), "kb"),
+    ("mouse", "03", "Mouse", "The hand and mouse follow your pointer.", compose(off=(12, 4)), "ms"),
+    ("talking", "04", "Talking", "The mouth opens with the loudness of your voice.", compose(mouth=3), "mic"),
+    ("sleep", "05", "Sleeping", "Gets drowsy and falls asleep after a while of inactivity.", compose(sleep=True), None),
+    ("wake", "06", "Waking", "Wakes up instantly on input or sound.", compose(eyes="eyes_half", mouth=1), "wake"),
 ]
 panels = []
 for key, num, title, desc, ch, fx in scenes:
@@ -161,9 +161,9 @@ pal.save(OUT / "concept_palette.png", optimize=True)
 cs = backdrop(1400, 760, (0.25, 0.5))
 paste_char(cs, compose(), 700, (20, 30))
 d = ImageDraw.Draw(cs)
-d.text((760, 40), "Ekspresi", font=font(34, "b"), fill=GOLD)
-exprs = [("Netral", compose()), ("Kedip", compose(eyes="eyes_closed")), ("Mengantuk", compose(eyes="eyes_half")),
-         ("Bicara pelan", compose(mouth=1)), ("Bicara", compose(mouth=2)), ("Bicara keras", compose(mouth=3))]
+d.text((760, 40), "Expressions", font=font(34, "b"), fill=GOLD)
+exprs = [("Neutral", compose()), ("Blink", compose(eyes="eyes_closed")), ("Drowsy", compose(eyes="eyes_half")),
+         ("Quiet talk", compose(mouth=1)), ("Talking", compose(mouth=2)), ("Loud talk", compose(mouth=3))]
 for i, (n, ch) in enumerate(exprs):
     x, y = 760 + (i % 3) * 205, 110 + (i // 3) * 310
     d.rounded_rectangle([x, y, x + 190, y + 290], radius=16, fill=CARD, outline=WOOD, width=2)
@@ -187,15 +187,60 @@ for i, n in enumerate(order):
     d.text((x + 162, y + 345), f"{i + 1}. {n}", font=font(22, "b"), fill=TEXT, anchor="mm")
 lb.convert("RGB").save(OUT / "concept_layers.png", optimize=True)
 
+def posed(keys=(), eyes="eyes_open", mouth=0, off=(0, 0)):
+    c = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    for k in ("body", eyes, f"mouth_{mouth}", "desk", "keyboard"):
+        c.alpha_composite(L[k])
+    c.alpha_composite(shifted(L["mouse"], off))
+    for k in keys:
+        if k in ("left", "right"):
+            c.alpha_composite(shifted(L[f"mouse_{k}_lit"], off))
+        else:
+            c.alpha_composite(L[f"key_{k}_lit"])
+    c.alpha_composite(L["hand_keyboard"])
+    c.alpha_composite(L["finger_a_press" if "a" in keys else "finger_a"])
+    mid = "finger_ws_press" if "w" in keys else "finger_s_press" if "s" in keys else "finger_ws"
+    c.alpha_composite(L[mid])
+    for k in ("d", "space", "shift"):
+        c.alpha_composite(L[f"finger_{k}_press" if k in keys else f"finger_{k}"])
+    c.alpha_composite(shifted(L["hand_mouse"], off))
+    for k in ("left", "right"):
+        c.alpha_composite(shifted(L[f"finger_{k}_press" if k in keys else f"finger_{k}"], off))
+    return c
+
+
+# Finger map
+fm = Image.new("RGBA", (1400, 760), BG + (255,))
+d = ImageDraw.Draw(fm)
+d.text((40, 30), "One finger for every move", font=font(36, "b"), fill=GOLD)
+moves = [("A", "a", "Ring finger"), ("W", "w", "Middle finger"), ("S", "s", "Middle finger"), ("D", "d", "Index finger"),
+         ("Space", "space", "Thumb"), ("Shift", "shift", "Little finger"), ("Left click", "left", "Index finger"),
+         ("Right click", "right", "Middle finger")]
+for i, (key, k, finger) in enumerate(moves):
+    x, y = 40 + (i % 4) * 335, 100 + (i // 4) * 325
+    d.rounded_rectangle([x, y, x + 315, y + 305], radius=16, fill=CARD, outline=WOOD, width=2)
+    box = (130, 720, 370, 960) if k in ("left", "right") else (400, 730, 720, 940) if k == "space" else (540, 730, 860, 940)
+    shot = posed((k,)).crop(box)
+    shot.thumbnail((295, 200), Image.LANCZOS)
+    fm.alpha_composite(shot, (x + (315 - shot.width) // 2, y + 12 + (200 - shot.height) // 2))
+    d.text((x + 157, y + 240), key, font=font(26, "b"), fill=GOLD, anchor="mm")
+    d.text((x + 157, y + 276), finger, font=font(20), fill=TEXT, anchor="mm")
+fm.convert("RGB").save(OUT / "finger_map.png", optimize=True)
+
 # Animated preview
 frames = []
-for i in range(36):
-    t = i / 36
-    eyes = "eyes_closed" if i in (8, 9) else "eyes_open"
-    mouth = [0, 1, 2, 3, 2, 1][i % 6] if 14 <= i < 30 else 0
+seq = [("w",), ("w", "shift"), ("a", "w"), (), ("d",), ("space",), ("s",), ()]
+for i in range(48):
+    t = i / 48
+    eyes = "eyes_closed" if i in (26, 27) else "eyes_open"
+    mouth = [0, 1, 2, 3, 2, 1][i % 6] if 30 <= i < 46 else 0
     off = (int(10 * np.sin(t * 2 * np.pi)), int(4 * np.cos(t * 2 * np.pi)))
-    press = (i % 4) < 2 and i < 14
+    keys = seq[(i // 3) % len(seq)] if i < 24 else ()
+    if i in (6, 7, 15, 16):
+        keys = keys + ("left",)
+    if i in (20, 21):
+        keys = keys + ("right",)
     f = backdrop(420, 420)
-    f.alpha_composite(compose(eyes, mouth, press, off).resize((420, 420), Image.LANCZOS))
+    f.alpha_composite(posed(keys, eyes, mouth, off).resize((420, 420), Image.LANCZOS))
     frames.append(f.convert("RGB").quantize(128))
 frames[0].save(OUT / "preview.gif", save_all=True, append_images=frames[1:], duration=110, loop=0, optimize=True)

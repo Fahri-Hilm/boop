@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::animation::AnimationOverride;
 use crate::hotkeys::Hotkey;
+use crate::i18n::Language;
 
 pub const CONFIG_VERSION: u32 = 1;
 
@@ -14,6 +15,9 @@ pub const CONFIG_VERSION: u32 = 1;
 pub struct Config {
     pub version: u32,
     pub log_level: String,
+    /// User interface language.
+    #[serde(default)]
+    pub language: Language,
     pub overlay: OverlayConfig,
     pub character: CharacterConfig,
     pub input: InputConfig,
@@ -62,12 +66,13 @@ impl Backdrop {
         Backdrop::Magenta,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Language) -> &'static str {
+        let s = lang.strings();
         match self {
-            Backdrop::Transparent => "Transparan",
-            Backdrop::Green => "Hijau (chroma)",
-            Backdrop::Blue => "Biru (chroma)",
-            Backdrop::Magenta => "Magenta (chroma)",
+            Backdrop::Transparent => s.backdrop_transparent,
+            Backdrop::Green => s.backdrop_green,
+            Backdrop::Blue => s.backdrop_blue,
+            Backdrop::Magenta => s.backdrop_magenta,
         }
     }
 
@@ -153,6 +158,7 @@ impl Default for Config {
         Self {
             version: CONFIG_VERSION,
             log_level: "info".into(),
+            language: Language::default(),
             overlay: OverlayConfig::default(),
             character: CharacterConfig::default(),
             input: InputConfig::default(),
@@ -428,8 +434,20 @@ mod tests {
     }
 
     #[test]
+    fn language_roundtrips() {
+        assert_eq!(Config::default().language, Language::English);
+        for (lang, code) in [(Language::English, "en"), (Language::Indonesian, "id")] {
+            let cfg = Config { language: lang, ..Config::default() };
+            let text = cfg.to_toml();
+            assert!(text.contains(&format!("language = \"{code}\"")), "{text}");
+            assert_eq!(Config::from_toml(&text).unwrap().language, lang);
+        }
+    }
+
+    #[test]
     fn partial_config_uses_defaults() {
         let cfg = Config::from_toml("[overlay]\nsize = 400\n").unwrap();
+        assert_eq!(cfg.language, Language::English);
         assert_eq!(cfg.overlay.size, 400);
         assert_eq!(cfg.overlay.opacity, 1.0);
         assert_eq!(cfg.hotkeys.toggle_overlay, "Ctrl+Alt+O");

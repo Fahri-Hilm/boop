@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>boop — by FJ_Dev</title>
+  <meta name="description" content="boop is a Windows desktop character overlay that types, moves the mouse, and talks along with you.">
+  <meta property="og:title" content="boop — by FJ_Dev">
+  <meta property="og:description" content="A desktop character that types, moves the mouse, and talks along with you.">
+  <meta property="og:image" content="https://fahri-hilm.github.io/boop/images/banner.png">
+  <link rel="icon" href="images/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><canvas id="dust"></canvas></div>
+
+  <header class="nav">
+    <a class="brand" href="#top"><img src="images/icon.png" alt=""><span>boop</span><small>by FJ_Dev</small></a>
+    <nav>
+      <a href="#demo">Demo</a>
+      <a href="#features">Features</a>
+      <a href="#layers">Layers</a>
+      <a href="#storyboard">Storyboard</a>
+      <a href="#roadmap">Roadmap</a>
+    </nav>
+    <a class="btn small" href="https://github.com/Fahri-Hilm/boop/releases/latest">Download</a>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="demo">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span> Desktop character overlay for Windows</p>
+        <h1>An overlay that <em>plays along</em> with you.</h1>
+        <p class="lead">Type, click, move the mouse, or talk. The boop character reacts instantly in the corner of your screen.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/Fahri-Hilm/boop/releases/latest">Download boop.exe</a>
+          <a class="btn ghost" href="https://github.com/Fahri-Hilm/boop">View on GitHub</a>
+        </div>
+
+        <div class="pad" aria-label="Demo controls">
+          <div class="keys">
+            <button data-key="w" class="k k-w">W</button>
+            <button data-key="shift" class="k k-shift">Shift</button>
+            <button data-key="a" class="k">A</button>
+            <button data-key="s" class="k">S</button>
+            <button data-key="d" class="k">D</button>
+            <button data-key="space" class="k k-space">Space</button>
+          </div>
+          <div class="mouse-pad">
+            <button data-key="left" class="k">Left click</button>
+            <button data-key="right" class="k">Right click</button>
+          </div>
+        </div>
+        <p class="hint">Try it with your own keyboard and mouse. Click the character to press its mouse buttons.</p>
+      </div>
+
+      <div class="stage-wrap">
+        <div class="stage" id="stage" data-bg="dark">
+          <div class="stage-bar">
+            <span class="live"><span class="dot"></span><b id="state">Idle</b></span>
+            <div class="bgs" role="group" aria-label="Background">
+              <button data-bg="dark" aria-label="Dark background" class="on"></button>
+              <button data-bg="desk" aria-label="Desktop background"></button>
+              <button data-bg="chroma" aria-label="Chroma background"></button>
+            </div>
+          </div>
+          <canvas id="character" width="1024" height="1024" aria-label="Interactive boop character"></canvas>
+          <div class="loading" id="loading">Loading character…</div>
+          <div class="meter"><i id="meter"></i></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="talk">Talk demo</button>
+          <button class="chip" id="mic">Use microphone</button>
+          <button class="chip" id="sleep">Put to sleep</button>
+          <button class="chip" id="auto">Auto play</button>
+        </div>
+        <p class="hint" id="mic-note">The microphone is only used in this browser to move the mouth.</p>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div><b data-count="0.15" data-dec="2">0</b><span>% of one CPU core while idle</span></div>
+      <div><b data-count="17">0</b><span>MB of RAM, roughly</span></div>
+      <div><b data-count="38">0</b><span>character layers</span></div>
+      <div><b data-count="1">0</b><span>executable, no install</span></div>
+    </section>
+
+    <section id="features" class="section">
+      <h2>Every finger has a job</h2>
+      <p class="sub">Hover or tap a card to see that finger at work.</p>
+      <div class="fingers" id="fingers">
+        <button data-show="a"><kbd>A</kbd><b>Ring finger</b><span>Presses A</span></button>
+        <button data-show="w"><kbd>W</kbd><b>Middle finger</b><span>Reaches for W</span></button>
+        <button data-show="s"><kbd>S</kbd><b>Middle finger</b><span>Presses S</span></button>
+        <button data-show="d"><kbd>D</kbd><b>Index finger</b><span>Presses D</span></button>
+        <button data-show="space"><kbd>Space</kbd><b>Thumb</b><span>Presses Space</span></button>
+        <button data-show="shift"><kbd>Shift</kbd><b>Little finger</b><span>Presses Shift</span></button>
+        <button data-show="left"><kbd>Left</kbd><b>Index finger</b><span>Left mouse click</span></button>
+        <button data-show="right"><kbd>Right</kbd><b>Middle finger</b><span>Right mouse click</span></button>
+      </div>
+      <div class="zoom"><canvas id="zoom" width="800" height="290"></canvas></div>
+
+      <div class="grid">
+        <article><h3>Transparent overlay</h3><p>Always on top, click-through, draggable, lockable, with adjustable size and opacity.</p></article>
+        <article><h3>Voice-driven mouth</h3><p>Pick a microphone and tune sensitivity, noise gate, and smoothing.</p></article>
+        <article><h3>Lifelike behavior</h3><p>Breathes, blinks, gets drowsy, falls asleep, and wakes up when you're back.</p></article>
+        <article><h3>Stream ready</h3><p>Capture the boop window in your streaming software, with an optional chroma-key background.</p></article>
+        <article><h3>Hotkeys and tray</h3><p>Quick controls from your keyboard or the system tray icon.</p></article>
+        <article><h3>Private by design</h3><p>Keystrokes and audio are never stored, and boop never touches game processes.</p></article>
+      </div>
+    </section>
+
+    <section id="layers" class="section split">
+      <div>
+        <h2>Take it apart</h2>
+        <p class="sub">Drag the slider to separate the character layers, or switch them off one by one.</p>
+        <label class="range">Layer spacing <input type="range" id="explode" min="0" max="100" value="55"></label>
+        <div class="layer-list" id="layer-list"></div>
+      </div>
+      <div class="stack-view"><div class="stack" id="stack"></div></div>
+    </section>
+
+    <section id="storyboard" class="section">
+      <h2>Storyboard</h2>
+      <div class="story">
+        <div class="story-tabs" id="story-tabs"></div>
+        <figure class="story-view">
+          <img id="story-img" src="images/story_idle.png" alt="boop storyboard">
+          <figcaption><h3 id="story-title"></h3><p id="story-text"></p></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Settings</h2>
+      <p class="sub">Available in English and Indonesian.</p>
+      <div class="tabs" id="ui-tabs">
+        <button data-ui="dashboard" class="on">Dashboard</button>
+        <button data-ui="audio">Audio</button>
+        <button data-ui="overlay">Overlay</button>
+        <button data-ui="performance">Performance</button>
+      </div>
+      <img class="ui-shot" id="ui-shot" src="images/ui_dashboard.png" alt="boop settings window">
+    </section>
+
+    <section id="roadmap" class="section">
+      <h2>Roadmap</h2>
+      <div class="roadmap" id="roadmap-list"></div>
+    </section>
+
+    <section class="cta">
+      <h2>Ready to bring boop to your desktop?</h2>
+      <a class="btn" href="https://github.com/Fahri-Hilm/boop/releases/latest">Download boop.exe</a>
+    </section>
+  </main>
+
+  <footer>boop — by FJ_Dev · <a href="https://github.com/Fahri-Hilm/boop">GitHub</a> · MIT</footer>
+  <script src="app.js"></script>
+</body>
+</html>

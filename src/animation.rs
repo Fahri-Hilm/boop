@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::behavior::State;
+use crate::i18n::Language;
 use crate::input::{Button, BUTTONS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -32,12 +33,13 @@ impl AnimationOverride {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Language) -> &'static str {
+        let s = lang.strings();
         match self {
-            AnimationOverride::Auto => "Otomatis",
-            AnimationOverride::Sleep => "Tidur",
-            AnimationOverride::TalkDemo => "Demo bicara",
-            AnimationOverride::TypingDemo => "Demo mengetik",
+            AnimationOverride::Auto => s.anim_auto,
+            AnimationOverride::Sleep => s.anim_sleep,
+            AnimationOverride::TalkDemo => s.anim_talk_demo,
+            AnimationOverride::TypingDemo => s.anim_typing_demo,
         }
     }
 }

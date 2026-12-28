@@ -13,7 +13,8 @@ use crate::animation::AnimationOverride;
 use crate::audio::{AudioLevels, AudioStatus};
 use crate::behavior::State;
 use crate::config::{Backdrop, Config, HotkeyConfig, OverlayConfig};
-use crate::hotkeys::{self, Hotkey, HotkeyAction};
+use crate::hotkeys::{self, Hotkey, HotkeyAction, HotkeyIssue};
+use crate::i18n::Language;
 use crate::overlay::{default_position, monitor_for, Monitor, Rect};
 use crate::ui_backend::{self, FrameInput, KeyCapture};
 
@@ -56,7 +57,7 @@ pub struct Status {
     pub position: (i32, i32),
     pub keyboard_on: bool,
     pub mouse_on: bool,
-    pub hotkey_errors: Vec<(HotkeyAction, String)>,
+    pub hotkey_errors: Vec<(HotkeyAction, HotkeyIssue)>,
     pub perf: PerfStats,
     pub preview: bool,
     pub mouse_range: f32,
@@ -272,14 +273,15 @@ enum Tab {
 impl Tab {
     const ALL: [Tab; 6] = [Tab::Dashboard, Tab::Character, Tab::Input, Tab::Audio, Tab::Overlay, Tab::Performance];
 
-    fn label(self) -> &'static str {
+    fn label(self, lang: Language) -> &'static str {
+        let s = lang.strings();
         match self {
-            Tab::Dashboard => "Dasbor",
-            Tab::Character => "Karakter",
-            Tab::Input => "Input & Hotkey",
-            Tab::Audio => "Audio",
-            Tab::Overlay => "Overlay",
-            Tab::Performance => "Performa",
+            Tab::Dashboard => s.tab_dashboard,
+            Tab::Character => s.tab_character,
+            Tab::Input => s.tab_input,
+            Tab::Audio => s.tab_audio,
+            Tab::Overlay => s.tab_overlay,
+            Tab::Performance => s.tab_performance,
         }
     }
 }
@@ -289,7 +291,7 @@ struct SettingsApp {
     wake: Arc<dyn Fn() + Send + Sync>,
     tab: Tab,
     rebinding: Option<HotkeyAction>,
-    hotkey_msg: Option<(HotkeyAction, String)>,
+    hotkey_msg: Option<(HotkeyAction, HotkeyIssue)>,
 }
 
 fn card(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
@@ -368,13 +370,15 @@ impl SettingsApp {
         for cap in input.captures {
             self.handle_capture(&mut cfg, cap, &mut cmds);
         }
+        let lang = cfg.language;
+        let s = lang.strings();
 
         egui::TopBottomPanel::top("header")
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(Margin::symmetric(18, 12)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("boop").color(theme::GOLD).size(24.0).strong());
-                    ui.label(RichText::new("oleh FJ_Dev").color(theme::MUTED));
+                    ui.label(RichText::new(s.by_author).color(theme::MUTED));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if mic_active(&cfg, &status) {
                             egui::Frame::new()
@@ -384,12 +388,12 @@ impl SettingsApp {
                                 .inner_margin(Margin::symmetric(8, 3))
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
-                                        ui.label(RichText::new("Mikrofon aktif").small());
+                                        ui.label(RichText::new(s.mic_on).small());
                                         dot(ui, theme::GOLD_SOFT);
                                     });
                                 });
                         } else {
-                            ui.label(RichText::new("Mikrofon nonaktif").color(theme::MUTED).small());
+                            ui.label(RichText::new(s.mic_off).color(theme::MUTED).small());
                         }
                     });
                 });
@@ -402,7 +406,7 @@ impl SettingsApp {
             .show(ctx, |ui| {
                 for t in Tab::ALL {
                     let selected = self.tab == t;
-                    let text = RichText::new(t.label()).color(if selected { theme::TEXT } else { theme::MUTED });
+                    let text = RichText::new(t.label(lang)).color(if selected { theme::TEXT } else { theme::MUTED });
                     let btn = egui::Button::new(text)
                         .fill(if selected { theme::WOOD } else { theme::PANEL })
                         .stroke(if selected { Stroke::new(1.0_f32, theme::GOLD) } else { Stroke::NONE })
@@ -417,11 +421,21 @@ impl SettingsApp {
                         }
                     }
                 }
+                ui.add_space(12.0);
+                hint(ui, s.language);
+                egui::ComboBox::from_id_salt("language")
+                    .width(146.0)
+                    .selected_text(cfg.language.native_name())
+                    .show_ui(ui, |ui| {
+                        for l in Language::ALL {
+                            ui.selectable_value(&mut cfg.language, l, l.native_name());
+                        }
+                    });
                 ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    if ui.add(egui::Button::new("Keluar dari boop").min_size(Vec2::new(146.0, 28.0))).clicked() {
+                    if ui.add(egui::Button::new(s.quit_boop).min_size(Vec2::new(146.0, 28.0))).clicked() {
                         cmds.push(UiCommand::Quit);
                     }
-                    hint(ui, "Pengaturan disimpan otomatis.");
+                    hint(ui, s.autosave_hint);
                 });
             });
 
@@ -429,7 +443,7 @@ impl SettingsApp {
             .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin::same(18)))
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.heading(RichText::new(self.tab.label()).color(theme::TEXT));
+                    ui.heading(RichText::new(self.tab.label(cfg.language)).color(theme::TEXT));
                     ui.add_space(8.0);
                     match self.tab {
                         Tab::Dashboard => self.dashboard(ui, &mut cfg, &status),
@@ -441,6 +455,10 @@ impl SettingsApp {
                     }
                 });
             });
+
+        if cfg.language != before.language {
+            ctx.request_repaint();
+        }
 
         if cfg != before || !cmds.is_empty() {
             cfg.validate();
@@ -471,14 +489,14 @@ impl SettingsApp {
         }
         let hk = Hotkey { ctrl: cap.ctrl, alt: cap.alt, shift: cap.shift, win: cap.win, vk: cap.vk };
         if hotkeys::key_name(cap.vk).is_none() {
-            self.hotkey_msg = Some((action, "Tombol ini tidak didukung".into()));
+            self.hotkey_msg = Some((action, HotkeyIssue::Unsupported));
             return;
         }
         match Hotkey::parse(&hk.to_string()) {
-            Err(e) => self.hotkey_msg = Some((action, e.to_string())),
+            Err(e) => self.hotkey_msg = Some((action, HotkeyIssue::Invalid(e))),
             Ok(hk) => {
                 if let Some(other) = hotkeys::conflict_for(&cfg.hotkeys, action, hk) {
-                    self.hotkey_msg = Some((action, format!("{hk} sudah dipakai untuk \"{}\"", other.label())));
+                    self.hotkey_msg = Some((action, HotkeyIssue::Taken(hk, other)));
                 } else {
                     *action.binding_mut(&mut cfg.hotkeys) = hk.to_string();
                     self.hotkey_msg = None;
@@ -490,45 +508,48 @@ impl SettingsApp {
     }
 
     fn dashboard(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status) {
-        card(ui, "Status", |ui| {
-            status_row(ui, "Overlay", if cfg.overlay.visible { "Tampil" } else { "Tersembunyi" }, cfg.overlay.visible.then_some(true));
-            status_row(ui, "Karakter", "FJ_Dev", Some(true));
-            status_row(ui, "Perilaku", st.state.label(), Some(true));
-            status_row(ui, "Animasi", cfg.character.animation_override.label(), None);
-            status_row(ui, "Keyboard", if st.keyboard_on { "Dipantau" } else { "Nonaktif" }, st.keyboard_on.then_some(true));
-            status_row(ui, "Mouse", if st.mouse_on { "Dipantau" } else { "Nonaktif" }, st.mouse_on.then_some(true));
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.status, |ui| {
+            status_row(ui, s.overlay, if cfg.overlay.visible { s.visible } else { s.hidden }, cfg.overlay.visible.then_some(true));
+            status_row(ui, s.character, "FJ_Dev", Some(true));
+            status_row(ui, s.behavior, st.state.label(lang), Some(true));
+            status_row(ui, s.animation, cfg.character.animation_override.label(lang), None);
+            status_row(ui, s.keyboard, if st.keyboard_on { s.monitored } else { s.off }, st.keyboard_on.then_some(true));
+            status_row(ui, s.mouse, if st.mouse_on { s.monitored } else { s.off }, st.mouse_on.then_some(true));
             let mic_ok = match &st.audio {
                 AudioStatus::Running(_) => Some(true),
                 AudioStatus::Error(_) => Some(false),
                 _ => None,
             };
-            let mut mic = st.audio.label();
+            let mut mic = st.audio.label(lang);
             if cfg.audio.enabled && cfg.audio.muted {
-                mic.push_str(" (dibisukan)");
+                mic.push_str(s.muted_suffix);
             }
-            status_row(ui, "Mikrofon", mic, mic_ok);
+            status_row(ui, s.microphone, mic, mic_ok);
         });
-        card(ui, "Sakelar cepat", |ui| {
+        card(ui, s.quick_toggles, |ui| {
             ui.columns(2, |c| {
-                toggle(&mut c[0], &mut cfg.overlay.visible, "Tampilkan overlay");
-                toggle(&mut c[0], &mut cfg.overlay.click_through, "Tembus klik");
-                toggle(&mut c[0], &mut cfg.overlay.always_on_top, "Selalu di atas");
-                toggle(&mut c[1], &mut cfg.audio.enabled, "Reaksi mikrofon");
-                toggle(&mut c[1], &mut cfg.input.keyboard_enabled, "Pantau keyboard");
-                toggle(&mut c[1], &mut cfg.input.mouse_enabled, "Pantau mouse");
+                toggle(&mut c[0], &mut cfg.overlay.visible, s.show_overlay);
+                toggle(&mut c[0], &mut cfg.overlay.click_through, s.click_through);
+                toggle(&mut c[0], &mut cfg.overlay.always_on_top, s.always_on_top);
+                toggle(&mut c[1], &mut cfg.audio.enabled, s.mic_reaction);
+                toggle(&mut c[1], &mut cfg.input.keyboard_enabled, s.monitor_keyboard);
+                toggle(&mut c[1], &mut cfg.input.mouse_enabled, s.monitor_mouse);
             });
         });
-        card(ui, "Ringkasan sumber daya", |ui| {
+        card(ui, s.resource_summary, |ui| {
             ui.horizontal_wrapped(|ui| {
                 stat(ui, "CPU", format!("{:.1}%", st.perf.cpu));
                 stat(ui, "RAM", format!("{:.0} MB", st.perf.ram_mb));
                 stat(ui, "FPS", format!("{:.0}", st.perf.fps));
-                stat(ui, "Waktu frame", format!("{:.2} ms", st.perf.frame_ms));
+                stat(ui, s.frame_time, format!("{:.2} ms", st.perf.frame_ms));
             });
         });
     }
 
     fn position_editor(ui: &mut Ui, cfg: &mut Config, st: &Status) {
+        let s = cfg.language.strings();
         let (mut x, mut y) = match (cfg.overlay.x, cfg.overlay.y) {
             (Some(x), Some(y)) => (x, y),
             _ => st.position,
@@ -536,7 +557,7 @@ impl SettingsApp {
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(Vec2::new(170.0, 24.0), Layout::left_to_right(Align::Center), |ui| {
                 ui.set_min_width(170.0);
-                ui.label("Posisi");
+                ui.label(s.position);
             });
             let a = ui.add(egui::DragValue::new(&mut x).prefix("X ").speed(1.0));
             let b = ui.add(egui::DragValue::new(&mut y).prefix("Y ").speed(1.0));
@@ -544,7 +565,7 @@ impl SettingsApp {
                 cfg.overlay.x = Some(x);
                 cfg.overlay.y = Some(y);
             }
-            if ui.button("Atur ulang").clicked() {
+            if ui.button(s.reset).clicked() {
                 cfg.overlay.x = None;
                 cfg.overlay.y = None;
             }
@@ -552,39 +573,41 @@ impl SettingsApp {
     }
 
     fn character(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status) {
-        card(ui, "Tampilan", |ui| {
-            slider(ui, "Ukuran", &mut cfg.overlay.size, OverlayConfig::SIZE_RANGE.0..=OverlayConfig::SIZE_RANGE.1, " px");
-            slider(ui, "Skala", &mut cfg.overlay.scale, OverlayConfig::SCALE_RANGE.0..=OverlayConfig::SCALE_RANGE.1, "x");
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.appearance, |ui| {
+            slider(ui, s.size, &mut cfg.overlay.size, OverlayConfig::SIZE_RANGE.0..=OverlayConfig::SIZE_RANGE.1, " px");
+            slider(ui, s.scale, &mut cfg.overlay.scale, OverlayConfig::SCALE_RANGE.0..=OverlayConfig::SCALE_RANGE.1, "x");
             let mut pct = (cfg.overlay.opacity * 100.0).round();
             let before = pct;
-            slider(ui, "Opasitas", &mut pct, 10.0..=100.0, "%");
+            slider(ui, s.opacity, &mut pct, 10.0..=100.0, "%");
             if pct != before {
                 cfg.overlay.opacity = pct / 100.0;
             }
             Self::position_editor(ui, cfg, st);
-            hint(ui, &format!("Ukuran akhir: {} px. Seret karakter untuk memindahkannya.", cfg.overlay.pixel_size()));
+            hint(ui, &lang.final_size(cfg.overlay.pixel_size()));
         });
-        card(ui, "Animasi", |ui| {
+        card(ui, s.animation, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Mode animasi");
+                ui.label(s.animation_mode);
                 egui::ComboBox::from_id_salt("anim_mode")
-                    .selected_text(cfg.character.animation_override.label())
+                    .selected_text(cfg.character.animation_override.label(lang))
                     .show_ui(ui, |ui| {
                         for m in AnimationOverride::ALL {
-                            ui.selectable_value(&mut cfg.character.animation_override, m, m.label());
+                            ui.selectable_value(&mut cfg.character.animation_override, m, m.label(lang));
                         }
                     });
             });
-            slider(ui, "Kecepatan animasi", &mut cfg.character.animation_speed, 0.25..=3.0, "x");
-            toggle(ui, &mut cfg.character.breathing, "Animasi bernapas");
-            toggle(ui, &mut cfg.character.blinking, "Berkedip");
+            slider(ui, s.animation_speed, &mut cfg.character.animation_speed, 0.25..=3.0, "x");
+            toggle(ui, &mut cfg.character.breathing, s.breathing);
+            toggle(ui, &mut cfg.character.blinking, s.blinking);
         });
-        card(ui, "Tidur", |ui| {
-            toggle(ui, &mut cfg.character.sleep_enabled, "Karakter bisa mengantuk dan tidur");
+        card(ui, s.sleep, |ui| {
+            toggle(ui, &mut cfg.character.sleep_enabled, s.sleep_enabled);
             ui.add_enabled_ui(cfg.character.sleep_enabled, |ui| {
                 for (label, v, range) in [
-                    ("Mengantuk setelah", &mut cfg.character.idle_timeout_secs, 5.0..=3600.0),
-                    ("Lama mengantuk", &mut cfg.character.drowsy_secs, 1.0..=600.0),
+                    (s.drowsy_after, &mut cfg.character.idle_timeout_secs, 5.0..=3600.0),
+                    (s.drowsy_duration, &mut cfg.character.drowsy_secs, 1.0..=600.0),
                 ] {
                     ui.horizontal(|ui| {
                         ui.allocate_ui_with_layout(Vec2::new(170.0, 24.0), Layout::left_to_right(Align::Center), |ui| {
@@ -594,7 +617,7 @@ impl SettingsApp {
                         ui.add(
                             egui::Slider::new(v, range)
                                 .logarithmic(true)
-                                .suffix(" dtk")
+                                .suffix(s.seconds_suffix)
                                 .custom_formatter(|n, _| format!("{n:.0}")),
                         );
                     });
@@ -604,35 +627,37 @@ impl SettingsApp {
     }
 
     fn input(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status, cmds: &mut Vec<UiCommand>) {
-        card(ui, "Pemantauan input", |ui| {
-            toggle(ui, &mut cfg.input.keyboard_enabled, "Reaksi terhadap keyboard");
-            toggle(ui, &mut cfg.input.mouse_enabled, "Reaksi terhadap mouse");
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.input_monitoring, |ui| {
+            toggle(ui, &mut cfg.input.keyboard_enabled, s.react_keyboard);
+            toggle(ui, &mut cfg.input.mouse_enabled, s.react_mouse);
             ui.add_enabled_ui(cfg.input.mouse_enabled, |ui| {
-                slider(ui, "Sensitivitas mouse", &mut cfg.input.mouse_sensitivity, 0.1..=5.0, "x");
-                slider(ui, "Ambang gerak mouse", &mut cfg.input.mouse_threshold, 0.0..=100.0, "");
+                slider(ui, s.mouse_sensitivity, &mut cfg.input.mouse_sensitivity, 0.1..=5.0, "x");
+                slider(ui, s.mouse_threshold, &mut cfg.input.mouse_threshold, 0.0..=100.0, "");
             });
-            toggle(ui, &mut cfg.input.finger_clicks, "Gerakan jari untuk klik mouse, WASD, spasi, dan Shift");
+            toggle(ui, &mut cfg.input.finger_clicks, s.finger_clicks);
             ui.add_enabled_ui(cfg.input.finger_clicks, |ui| {
-                toggle(ui, &mut cfg.input.click_effects, "Nyalakan tombol mouse, WASD, spasi, dan Shift saat ditekan");
+                toggle(ui, &mut cfg.input.click_effects, s.click_effects);
             });
-            hint(ui, &format!("Jangkauan gerak mouse karakter: {:.0} px.", st.mouse_range));
-            hint(ui, "boop hanya memakai aktivitas, klik mouse, serta tombol WASD, spasi, dan Shift untuk animasi. Tidak ada ketikan yang disimpan atau dicatat.");
+            hint(ui, &lang.mouse_range(st.mouse_range));
+            hint(ui, s.input_privacy);
         });
-        card(ui, "Hotkey global", |ui| {
-            toggle(ui, &mut cfg.hotkeys.enabled, "Aktifkan hotkey global");
+        card(ui, s.global_hotkeys, |ui| {
+            toggle(ui, &mut cfg.hotkeys.enabled, s.enable_hotkeys);
             let conflicts = hotkeys::find_conflicts(&cfg.hotkeys);
             for action in HotkeyAction::ALL {
                 ui.horizontal(|ui| {
                     ui.allocate_ui_with_layout(Vec2::new(230.0, 24.0), Layout::left_to_right(Align::Center), |ui| {
                         ui.set_min_width(230.0);
-                        ui.label(action.label());
+                        ui.label(action.label(lang));
                     });
                     let binding = action.binding(&cfg.hotkeys).to_string();
                     let capturing = self.rebinding == Some(action);
                     let text = if capturing {
-                        "Tekan kombinasi...".to_string()
+                        s.press_shortcut.to_string()
                     } else if binding.is_empty() {
-                        "(tidak ada)".to_string()
+                        s.no_binding.to_string()
                     } else {
                         binding
                     };
@@ -646,31 +671,31 @@ impl SettingsApp {
                             cmds.push(UiCommand::SuspendHotkeys(true));
                         }
                     }
-                    if ui.button("Hapus").clicked() {
+                    if ui.button(s.clear).clicked() {
                         action.binding_mut(&mut cfg.hotkeys).clear();
                     }
                 });
                 let mut err = None;
                 if let Some((a, m)) = &self.hotkey_msg {
                     if *a == action {
-                        err = Some(m.clone());
+                        err = Some(m.message(lang));
                     }
                 }
                 if err.is_none() {
                     if let Some((a, b)) = conflicts.iter().find(|(a, b)| *a == action || *b == action) {
                         let other = if *a == action { b } else { a };
-                        err = Some(format!("Bentrok dengan \"{}\"", other.label()));
+                        err = Some(lang.hotkey_conflict(other.label(lang)));
                     }
                 }
                 if err.is_none() {
-                    err = st.hotkey_errors.iter().find(|(a, _)| *a == action).map(|(_, m)| m.clone());
+                    err = st.hotkey_errors.iter().find(|(a, _)| *a == action).map(|(_, m)| m.message(lang));
                 }
                 if let Some(e) = err {
                     ui.label(RichText::new(e).color(theme::BAD).small());
                 }
             }
-            hint(ui, "Klik kombinasi untuk mengubahnya. Tekan Esc untuk membatalkan.");
-            if ui.button("Kembalikan hotkey bawaan").clicked() {
+            hint(ui, s.hotkey_hint);
+            if ui.button(s.restore_hotkeys).clicked() {
                 cfg.hotkeys = HotkeyConfig::default();
                 self.hotkey_msg = None;
             }
@@ -678,72 +703,76 @@ impl SettingsApp {
     }
 
     fn audio(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status, cmds: &mut Vec<UiCommand>) {
-        card(ui, "Mikrofon", |ui| {
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.microphone, |ui| {
             ui.horizontal(|ui| {
-                toggle(ui, &mut cfg.audio.enabled, "Aktifkan reaksi mikrofon");
-                ui.add_enabled_ui(cfg.audio.enabled, |ui| toggle(ui, &mut cfg.audio.muted, "Bisukan"));
+                toggle(ui, &mut cfg.audio.enabled, s.enable_mic);
+                ui.add_enabled_ui(cfg.audio.enabled, |ui| toggle(ui, &mut cfg.audio.muted, s.mute));
             });
             ui.horizontal(|ui| {
-                let current = if cfg.audio.device.is_empty() { "Bawaan sistem".to_string() } else { cfg.audio.device.clone() };
+                let current = if cfg.audio.device.is_empty() { s.system_default.to_string() } else { cfg.audio.device.clone() };
                 egui::ComboBox::from_id_salt("mic_device")
                     .width(340.0)
                     .selected_text(current)
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut cfg.audio.device, String::new(), "Bawaan sistem");
+                        ui.selectable_value(&mut cfg.audio.device, String::new(), s.system_default);
                         for d in &st.devices {
                             ui.selectable_value(&mut cfg.audio.device, d.clone(), d);
                         }
                     });
-                if ui.button("Segarkan").clicked() {
+                if ui.button(s.refresh).clicked() {
                     cmds.push(UiCommand::RefreshDevices);
                 }
             });
             if !cfg.audio.device.is_empty() && !st.devices.contains(&cfg.audio.device) {
-                ui.label(RichText::new("Perangkat terpilih tidak ditemukan.").color(theme::BAD).small());
+                ui.label(RichText::new(s.device_missing).color(theme::BAD).small());
             }
             let color = if matches!(st.audio, AudioStatus::Error(_)) { theme::BAD } else { theme::MUTED };
-            ui.label(RichText::new(st.audio.label()).color(color).small());
+            ui.label(RichText::new(st.audio.label(lang)).color(color).small());
         });
 
-        card(ui, "Level input", |ui| {
+        card(ui, s.input_level, |ui| {
             level_meter(ui, st.levels.level, st.levels.envelope, cfg.audio.noise_gate);
-            hint(ui, "Garis emas menandai ambang kebisingan. Suara di bawah garis diabaikan.");
+            hint(ui, s.noise_gate_hint);
             ui.horizontal(|ui| {
                 mouth_preview(ui, st.mouth);
                 ui.vertical(|ui| {
-                    ui.label(format!("Bukaan mulut: {} / 3", st.mouth));
-                    let label = if st.preview { "Hentikan uji mulut" } else { "Uji animasi mulut" };
+                    ui.label(lang.mouth_opening(st.mouth));
+                    let label = if st.preview { s.stop_mouth_test } else { s.test_mouth };
                     if ui.button(label).clicked() {
                         cmds.push(UiCommand::SetPreview(!st.preview));
                     }
-                    hint(ui, "Uji memakai sinyal contoh dengan pengaturan di bawah.");
+                    hint(ui, s.mouth_test_hint);
                 });
             });
         });
 
-        card(ui, "Respons", |ui| {
-            slider(ui, "Sensitivitas", &mut cfg.audio.sensitivity, 0.1..=20.0, "x");
-            slider(ui, "Ambang kebisingan", &mut cfg.audio.noise_gate, 0.0..=0.9, "");
-            slider(ui, "Penghalusan", &mut cfg.audio.smoothing, 0.0..=1.0, "");
-            slider(ui, "Kecepatan mulut", &mut cfg.audio.mouth_speed, 0.0..=1.0, "");
-            slider(ui, "Bukaan minimum", &mut cfg.audio.mouth_min, 1..=3, "");
-            slider(ui, "Bukaan maksimum", &mut cfg.audio.mouth_max, 1..=3, "");
+        card(ui, s.response, |ui| {
+            slider(ui, s.sensitivity, &mut cfg.audio.sensitivity, 0.1..=20.0, "x");
+            slider(ui, s.noise_gate, &mut cfg.audio.noise_gate, 0.0..=0.9, "");
+            slider(ui, s.smoothing, &mut cfg.audio.smoothing, 0.0..=1.0, "");
+            slider(ui, s.mouth_speed, &mut cfg.audio.mouth_speed, 0.0..=1.0, "");
+            slider(ui, s.min_opening, &mut cfg.audio.mouth_min, 1..=3, "");
+            slider(ui, s.max_opening, &mut cfg.audio.mouth_max, 1..=3, "");
             if cfg.audio.mouth_min > cfg.audio.mouth_max {
                 cfg.audio.mouth_max = cfg.audio.mouth_min;
             }
-            hint(ui, "Audio diproses secara lokal dan tidak pernah direkam, disimpan, atau dikirim.");
+            hint(ui, s.audio_privacy);
         });
     }
 
     fn overlay(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status) {
-        card(ui, "Jendela", |ui| {
-            toggle(ui, &mut cfg.overlay.visible, "Tampilkan overlay");
-            toggle(ui, &mut cfg.overlay.always_on_top, "Selalu di atas jendela lain");
-            toggle(ui, &mut cfg.overlay.click_through, "Tembus klik (klik diteruskan ke aplikasi di belakang)");
-            toggle(ui, &mut cfg.overlay.lock_position, "Kunci posisi");
-            toggle(ui, &mut cfg.overlay.mic_indicator, "Tampilkan indikator mikrofon di overlay");
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.window, |ui| {
+            toggle(ui, &mut cfg.overlay.visible, s.show_overlay);
+            toggle(ui, &mut cfg.overlay.always_on_top, s.always_on_top_long);
+            toggle(ui, &mut cfg.overlay.click_through, s.click_through_long);
+            toggle(ui, &mut cfg.overlay.lock_position, s.lock_position);
+            toggle(ui, &mut cfg.overlay.mic_indicator, s.mic_indicator);
         });
-        card(ui, "Posisi dan monitor", |ui| {
+        card(ui, s.position_and_monitor, |ui| {
             Self::position_editor(ui, cfg, st);
             let size = cfg.overlay.pixel_size() as i32;
             let (x, y) = match (cfg.overlay.x, cfg.overlay.y) {
@@ -752,17 +781,9 @@ impl SettingsApp {
             };
             if !st.monitors.is_empty() {
                 let current = monitor_for(&st.monitors, Rect { x, y, w: size, h: size });
-                let name = |i: usize, m: &Monitor| {
-                    format!(
-                        "Monitor {}{} ({}x{})",
-                        i + 1,
-                        if m.primary { " - utama" } else { "" },
-                        m.bounds.w,
-                        m.bounds.h
-                    )
-                };
+                let name = |i: usize, m: &Monitor| lang.monitor_name(i + 1, m.primary, m.bounds.w, m.bounds.h);
                 ui.horizontal(|ui| {
-                    ui.label("Monitor");
+                    ui.label(s.monitor);
                     egui::ComboBox::from_id_salt("monitor")
                         .width(260.0)
                         .selected_text(name(current, &st.monitors[current]))
@@ -779,10 +800,10 @@ impl SettingsApp {
                 let w = st.monitors[current].work;
                 ui.horizontal_wrapped(|ui| {
                     let corners = [
-                        ("Kiri atas", w.x, w.y),
-                        ("Kanan atas", w.right() - size, w.y),
-                        ("Kiri bawah", w.x, w.bottom() - size),
-                        ("Kanan bawah", w.right() - size, w.bottom() - size),
+                        (s.top_left, w.x, w.y),
+                        (s.top_right, w.right() - size, w.y),
+                        (s.bottom_left, w.x, w.bottom() - size),
+                        (s.bottom_right, w.right() - size, w.bottom() - size),
                     ];
                     for (label, cx, cy) in corners {
                         if ui.button(label).clicked() {
@@ -793,45 +814,44 @@ impl SettingsApp {
                 });
             }
         });
-        card(ui, "Tangkapan layar", |ui| {
-            toggle(ui, &mut cfg.overlay.capture_friendly, "Mode ramah tangkapan jendela");
-            hint(ui, "Aktifkan agar overlay muncul di daftar Window Capture aplikasi streaming.");
+        card(ui, s.screen_capture, |ui| {
+            toggle(ui, &mut cfg.overlay.capture_friendly, s.capture_friendly);
+            hint(ui, s.capture_hint);
             ui.horizontal(|ui| {
-                ui.label("Latar belakang");
+                ui.label(s.backdrop);
                 egui::ComboBox::from_id_salt("backdrop")
-                    .selected_text(cfg.overlay.backdrop.label())
+                    .selected_text(cfg.overlay.backdrop.label(lang))
                     .show_ui(ui, |ui| {
                         for b in Backdrop::ALL {
-                            ui.selectable_value(&mut cfg.overlay.backdrop, b, b.label());
+                            ui.selectable_value(&mut cfg.overlay.backdrop, b, b.label(lang));
                         }
                     });
             });
-            hint(ui, "Gunakan warna chroma jika aplikasi streaming tidak mendukung transparansi.");
+            hint(ui, s.backdrop_hint);
         });
     }
 
     fn performance(&mut self, ui: &mut Ui, cfg: &mut Config, st: &Status) {
-        card(ui, "Penggunaan sumber daya", |ui| {
+        let lang = cfg.language;
+        let s = lang.strings();
+        card(ui, s.resource_usage, |ui| {
             ui.horizontal_wrapped(|ui| {
                 stat(ui, "CPU", format!("{:.1}%", st.perf.cpu));
                 stat(ui, "RAM", format!("{:.0} MB", st.perf.ram_mb));
                 stat(ui, "FPS", format!("{:.0}", st.perf.fps));
-                stat(ui, "Waktu frame", format!("{:.2} ms", st.perf.frame_ms));
+                stat(ui, s.frame_time, format!("{:.2} ms", st.perf.frame_ms));
             });
-            hint(ui, &format!(
-                "Pembaruan logika {:.0}/dtk, batas saat ini {} FPS. Frame hanya digambar saat tampilan berubah.",
-                st.perf.tick_hz, st.perf.target_fps
-            ));
+            hint(ui, &lang.logic_rate(st.perf.tick_hz, st.perf.target_fps));
         });
-        card(ui, "Pengaturan performa", |ui| {
-            toggle(ui, &mut cfg.performance.power_saving, "Mode hemat daya");
-            hint(ui, "Membatasi animasi ke 30 FPS dan menurunkan frekuensi saat diam.");
-            slider(ui, "FPS maksimum", &mut cfg.performance.max_fps, 15..=60, "");
-            slider(ui, "FPS saat diam", &mut cfg.performance.idle_fps, 1..=30, "");
+        card(ui, s.performance_settings, |ui| {
+            toggle(ui, &mut cfg.performance.power_saving, s.power_saving);
+            hint(ui, s.power_saving_hint);
+            slider(ui, s.max_fps, &mut cfg.performance.max_fps, 15..=60, "");
+            slider(ui, s.idle_fps, &mut cfg.performance.idle_fps, 1..=30, "");
         });
-        card(ui, "Log diagnostik", |ui| {
+        card(ui, s.diagnostic_log, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Level log");
+                ui.label(s.log_level);
                 egui::ComboBox::from_id_salt("log_level")
                     .selected_text(cfg.log_level.clone())
                     .show_ui(ui, |ui| {
@@ -849,7 +869,7 @@ impl SettingsApp {
                 });
             });
         });
-        if ui.button("Kembalikan semua pengaturan bawaan").clicked() {
+        if ui.button(s.restore_defaults).clicked() {
             *cfg = Config::default();
         }
     }
@@ -932,5 +952,35 @@ mod tests {
             assert!(raster.buf.iter().any(|&p| p != raster.buf[0]));
         }
         assert!(!lock(&bridge).ui_dirty, "rendering must not mutate config");
+    }
+
+    #[test]
+    fn all_tabs_render_in_every_language() {
+        for language in Language::ALL {
+            let bridge = Arc::new(Mutex::new(Bridge {
+                config: Config { language, ..Config::default() },
+                ui_dirty: false,
+                status: Status {
+                    audio: AudioStatus::Error(crate::audio::AudioError::NotFound),
+                    hotkey_errors: vec![(HotkeyAction::ToggleOverlay, HotkeyIssue::InUse)],
+                    ..Default::default()
+                },
+                commands: Vec::new(),
+            }));
+            let ctx = egui::Context::default();
+            apply_theme(&ctx);
+            let mut app = SettingsApp::new(bridge.clone(), Arc::new(|| {}));
+            for t in Tab::ALL {
+                app.tab = t;
+                let raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(900.0, 680.0))),
+                    ..Default::default()
+                };
+                let _ = ctx.run(raw, |ctx| {
+                    app.frame(ctx, FrameInput { captures: Vec::new() });
+                });
+            }
+            assert!(!lock(&bridge).ui_dirty, "rendering must not mutate config");
+        }
     }
 }

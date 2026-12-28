@@ -5,6 +5,7 @@ mod audio;
 mod behavior;
 mod config;
 mod hotkeys;
+mod i18n;
 mod input;
 mod logging;
 mod overlay;
@@ -54,9 +55,10 @@ fn main() {
     win::enable_dpi_awareness();
 
     let open_settings = std::env::args().any(|a| a == "--settings");
+    let language = cfg.language;
     if let Err(e) = run(cfg, open_settings) {
         tracing::error!("fatal: {}", e);
-        win::error_box(&format!("boop gagal dijalankan:\n{e}"));
+        win::error_box(&language.startup_failed(&e));
         std::process::exit(1);
     }
     tracing::info!("boop stopped");
@@ -340,6 +342,7 @@ impl App {
             click_through: self.cfg.overlay.click_through,
             microphone: self.cfg.audio.enabled && !self.cfg.audio.muted,
             mic_active: self.mic_active(),
+            language: self.cfg.language,
         };
         self.tray.update(st);
     }

@@ -1,5 +1,5 @@
-# Kontrak aset karakter boop — FJ_Dev
-# Layer 1024×1024 RGBA, canvas selaras.
+# boop character asset contract — FJ_Dev
+# 1024×1024 RGBA layers, aligned to the same canvas.
 
 [canvas]
 width = 1024

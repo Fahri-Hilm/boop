@@ -9,6 +9,7 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use crate::i18n::Language;
 use crate::overlay::WM_APP_TRAY;
 use crate::win::{wide, WINDOW_TITLE};
 
@@ -45,6 +46,7 @@ pub struct TrayState {
     pub click_through: bool,
     pub microphone: bool,
     pub mic_active: bool,
+    pub language: Language,
 }
 
 pub struct Tray {
@@ -69,7 +71,7 @@ impl Tray {
         d.uCallbackMessage = WM_APP_TRAY;
         d.hIcon = self.icon;
         let tip = if self.state.mic_active {
-            format!("{WINDOW_TITLE}\nMikrofon aktif")
+            format!("{WINDOW_TITLE}\n{}", self.state.language.strings().mic_on)
         } else {
             WINDOW_TITLE.to_string()
         };
@@ -90,7 +92,8 @@ impl Tray {
         if state == self.state {
             return;
         }
-        let tip_changed = state.mic_active != self.state.mic_active;
+        let tip_changed = state.mic_active != self.state.mic_active
+            || (state.mic_active && state.language != self.state.language);
         self.state = state;
         if tip_changed {
             let d = self.data();
@@ -118,17 +121,18 @@ impl Tray {
                 let flags = MF_STRING | if checked { MF_CHECKED } else { MF_UNCHECKED };
                 AppendMenuW(menu, flags, cmd.id(), t.as_ptr());
             };
-            item(TrayCommand::OpenSettings, "Buka pengaturan", false);
+            let s = self.state.language.strings();
+            item(TrayCommand::OpenSettings, s.open_settings, false);
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             item(
                 TrayCommand::ToggleOverlay,
-                if self.state.overlay_visible { "Sembunyikan overlay" } else { "Tampilkan overlay" },
+                if self.state.overlay_visible { s.hide_overlay } else { s.show_overlay },
                 false,
             );
-            item(TrayCommand::ToggleClickThrough, "Tembus klik", self.state.click_through);
-            item(TrayCommand::ToggleMicrophone, "Reaksi mikrofon", self.state.microphone);
+            item(TrayCommand::ToggleClickThrough, s.click_through, self.state.click_through);
+            item(TrayCommand::ToggleMicrophone, s.mic_reaction, self.state.microphone);
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
-            item(TrayCommand::Quit, "Keluar", false);
+            item(TrayCommand::Quit, s.quit, false);
 
             let mut pt: POINT = zeroed();
             GetCursorPos(&mut pt);

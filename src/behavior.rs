@@ -1,5 +1,7 @@
 //! Behavior state machine with priorities, debounce and cooldowns.
 
+use crate::i18n::Language;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum State {
     Idle,
@@ -23,14 +25,15 @@ impl State {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Language) -> &'static str {
+        let s = lang.strings();
         match self {
-            State::Idle => "Diam",
-            State::Typing => "Mengetik",
-            State::Mouse => "Menggerakkan mouse",
-            State::Talking => "Berbicara",
-            State::Drowsy => "Mengantuk",
-            State::Sleeping => "Tidur",
+            State::Idle => s.state_idle,
+            State::Typing => s.state_typing,
+            State::Mouse => s.state_mouse,
+            State::Talking => s.state_talking,
+            State::Drowsy => s.state_drowsy,
+            State::Sleeping => s.state_sleeping,
         }
     }
 

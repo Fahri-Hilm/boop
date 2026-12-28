@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="120" viewBox="0 0 1200 120" role="img" aria-label="Try the interactive demo">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1">
+      <stop offset="0" stop-color="#1c1c1e"/>
+      <stop offset=".5" stop-color="#3a2a1c"/>
+      <stop offset="1" stop-color="#1c1c1e"/>
+    </linearGradient>
+    <linearGradient id="s" x1="0" x2="1">
+      <stop offset="0" stop-color="#ffd660" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#ffd660" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ffd660" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="c"><rect x="2" y="2" width="1196" height="116" rx="22"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; }
+    .key { animation: press 2.4s infinite; }
+    .k2 { animation-delay: .4s; } .k3 { animation-delay: .8s; } .k4 { animation-delay: 1.2s; }
+    @keyframes press { 0%, 25%, 100% { fill: #34343a; } 8%, 18% { fill: #ffd660; } }
+    .lbl { animation: ink 2.4s infinite; }
+    @keyframes ink { 0%, 25%, 100% { fill: #a8a094; } 8%, 18% { fill: #2a1d06; } }
+    .shine { animation: sweep 3.5s infinite; }
+    @keyframes sweep { from { transform: translateX(-300px); } to { transform: translateX(1300px); } }
+    .dot { animation: pulse 1.6s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+  </style>
+  <rect x="2" y="2" width="1196" height="116" rx="22" fill="url(#g)" stroke="#d4af37" stroke-opacity=".5" stroke-width="2"/>
+  <g clip-path="url(#c)"><rect class="shine" x="0" y="0" width="220" height="120" fill="url(#s)"/></g>
+  <circle class="dot" cx="52" cy="60" r="9" fill="#ffd660"/>
+  <text x="78" y="56" fill="#eee8dc" font-size="30" font-weight="700">Try boop live in your browser</text>
+  <text x="78" y="86" fill="#a8a094" font-size="18">Press WASD, click, talk, and take the character apart</text>
+  <g font-size="20" font-weight="700" text-anchor="middle">
+    <rect class="key" x="880" y="36" width="48" height="48" rx="9" fill="#34343a"/><text class="lbl" x="904" y="67" fill="#a8a094">W</text>
+    <rect class="key k2" x="938" y="36" width="48" height="48" rx="9" fill="#34343a"/><text class="lbl k2" x="962" y="67" fill="#a8a094">A</text>
+    <rect class="key k3" x="996" y="36" width="48" height="48" rx="9" fill="#34343a"/><text class="lbl k3" x="1020" y="67" fill="#a8a094">S</text>
+    <rect class="key k4" x="1054" y="36" width="48" height="48" rx="9" fill="#34343a"/><text class="lbl k4" x="1078" y="67" fill="#a8a094">D</text>
+    <text x="1140" y="70" fill="#d4af37" font-size="30">→</text>
+  </g>
+</svg>

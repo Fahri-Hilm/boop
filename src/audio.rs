@@ -14,6 +14,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 
 use crate::config::AudioConfig;
+use crate::i18n::Language;
 
 /// Processing parameters for the level-to-mouth pipeline.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -183,20 +184,56 @@ impl VoiceProcessor {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AudioError {
+    ModuleStopped,
+    NotFound,
+    UnsupportedFormat,
+    Disconnected,
+    OpenFailed,
+    /// Message reported by the audio backend.
+    Backend(String),
+}
+
+impl AudioError {
+    pub fn message(&self, lang: Language) -> &str {
+        let s = lang.strings();
+        match self {
+            AudioError::ModuleStopped => s.audio_stopped,
+            AudioError::NotFound => s.audio_not_found,
+            AudioError::UnsupportedFormat => s.audio_unsupported,
+            AudioError::Disconnected => s.audio_disconnected,
+            AudioError::OpenFailed => s.audio_open_failed,
+            AudioError::Backend(e) => e,
+        }
+    }
+}
+
+impl std::fmt::Display for AudioError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.message(Language::English))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioStatus {
     Disabled,
     Starting,
+    /// Device name; empty when the backend could not provide one.
     Running(String),
-    Error(String),
+    Error(AudioError),
 }
 
 impl AudioStatus {
-    pub fn label(&self) -> String {
+    pub fn label(&self, lang: Language) -> String {
+        let s = lang.strings();
         match self {
-            AudioStatus::Disabled => "Nonaktif".into(),
-            AudioStatus::Starting => "Memulai...".into(),
-            AudioStatus::Running(name) => format!("Aktif: {name}"),
-            AudioStatus::Error(e) => format!("Bermasalah: {e}"),
+            AudioStatus::Disabled => s.off.into(),
+            AudioStatus::Starting => s.audio_starting.into(),
+            AudioStatus::Running(name) => {
+                let name = if name.is_empty() { s.microphone } else { name.as_str() };
+                format!("{}: {name}", s.audio_active)
+            }
+            AudioStatus::Error(e) => format!("{}: {}", s.audio_error, e.message(lang)),
         }
     }
 
@@ -297,7 +334,7 @@ impl AudioEngine {
                 if catch_unwind(AssertUnwindSafe(|| audio_thread(s2, rx))).is_err() {
                     tracing::error!("audio thread panicked");
                     s3.silence();
-                    s3.set_status(AudioStatus::Error("modul audio berhenti".into()));
+                    s3.set_status(AudioStatus::Error(AudioError::ModuleStopped));
                 }
             })
             .ok();
@@ -397,9 +434,9 @@ fn find_device(host: &cpal::Host, wanted: &str) -> Option<cpal::Device> {
         .find(|d| d.name().map(|n| n == wanted).unwrap_or(false))
 }
 
-fn open_stream(host: &cpal::Host, wanted: &str, shared: &Arc<Shared>) -> Result<(cpal::Stream, String), String> {
-    let device = find_device(host, wanted).ok_or_else(|| "mikrofon tidak ditemukan".to_string())?;
-    let name = device.name().unwrap_or_else(|_| "Mikrofon".into());
+fn open_stream(host: &cpal::Host, wanted: &str, shared: &Arc<Shared>) -> Result<(cpal::Stream, String), AudioError> {
+    let device = find_device(host, wanted).ok_or(AudioError::NotFound)?;
+    let name = device.name().unwrap_or_default();
 
     let mut candidates = Vec::new();
     if let Ok(def) = device.default_input_config() {
@@ -411,7 +448,7 @@ fn open_stream(host: &cpal::Host, wanted: &str, shared: &Arc<Shared>) -> Result<
             candidates.push(range.with_sample_rate(cpal::SampleRate(rate)));
         }
     }
-    let mut last_err = "format audio tidak didukung".to_string();
+    let mut last_err = AudioError::UnsupportedFormat;
     for cfg in candidates {
         let format = cfg.sample_format();
         let sc: cpal::StreamConfig = cfg.into();
@@ -431,9 +468,9 @@ fn open_stream(host: &cpal::Host, wanted: &str, shared: &Arc<Shared>) -> Result<
         match built {
             Ok(stream) => match stream.play() {
                 Ok(()) => return Ok((stream, name)),
-                Err(e) => last_err = e.to_string(),
+                Err(e) => last_err = AudioError::Backend(e.to_string()),
             },
-            Err(e) => last_err = e.to_string(),
+            Err(e) => last_err = AudioError::Backend(e.to_string()),
         }
     }
     Err(last_err)
@@ -551,7 +588,7 @@ fn audio_thread(shared: Arc<Shared>, rx: Receiver<Command>) {
                 tracing::warn!("audio input lost; recovering");
                 stream = None;
                 shared.silence();
-                shared.set_status(AudioStatus::Error("mikrofon terputus, mencoba lagi".into()));
+                shared.set_status(AudioStatus::Error(AudioError::Disconnected));
                 *lock(&shared.devices) = enumerate(&host);
                 retry_at = Instant::now() + Duration::from_millis(500);
             }
@@ -564,7 +601,7 @@ fn audio_thread(shared: Arc<Shared>, rx: Receiver<Command>) {
         shared.failed.store(false, Ordering::Release);
         shared.beat();
         let result = catch_unwind(AssertUnwindSafe(|| open_stream(&host, &device, &shared)))
-            .unwrap_or_else(|_| Err("gagal membuka mikrofon".into()));
+            .unwrap_or_else(|_| Err(AudioError::OpenFailed));
         match result {
             Ok((s, name)) => {
                 tracing::info!("audio input started");

@@ -1,69 +1,69 @@
-# Konsep Desain boop
+# boop Concept Design
 
-## Arah visual
+## Visual direction
 
-boop memakai gaya ilustrasi kartun dengan garis luar tegas dan bayangan lembut. Keseluruhan tampilannya terasa seperti setup seorang streamer: gelap, hangat, dan punya aksen emas.
+boop uses a cartoon illustration style with bold outlines and soft shading. The overall look feels like a streamer's setup: dark, warm, and accented with gold.
 
-## Karakter
+## Character
 
 <img src="images/concept_character_sheet.png" alt="Character sheet" width="100%">
 
-Ciri utama karakter:
+Key character traits:
 
-- Topi hitam dengan lidah abu-abu
-- Mata biru
-- Hoodie off-white
-- Kalung emas
-- Tato di leher
+- Black cap with a gray brim
+- Blue eyes
+- Off-white hoodie
+- Gold chain
+- Neck tattoo
 
-Karakter menghadap kamera dan duduk di belakang meja kayu, dengan tangan kiri di keyboard dan tangan kanan di mouse. Susunan keyboard mengikuti sudut pandang karakter: spasi berada paling dekat dengan badan, D di sisi kiri layar, A di sisi kanan, dan W di bawah S.
+The character faces the camera and sits behind a wooden desk, with the left hand on the keyboard and the right hand on the mouse. The keyboard layout follows the character's point of view: Space is closest to the body, D is on the left side of the screen, A is on the right, and W sits below S.
 
-## Palet warna
+## Color palette
 
-<img src="images/concept_palette.png" alt="Palet warna" width="100%">
+<img src="images/concept_palette.png" alt="Color palette" width="100%">
 
-| Warna | Hex | Pemakaian |
+| Color | Hex | Use |
 |---|---|---|
-| Charcoal | `#1C1C1E` | Latar jendela pengaturan |
-| Panel | `#252528` | Panel samping |
-| Card | `#2C2C30` | Kartu dan kontrol |
-| Off-white | `#EEE8DC` | Teks utama |
-| Muted | `#A8A094` | Teks sekunder |
-| Wood | `#8B5E3C` | Garis tepi dan aksen hangat |
-| Gold | `#D4AF37` | Tab aktif, tombol utama, dan sorotan |
+| Charcoal | `#1C1C1E` | Settings window background |
+| Panel | `#252528` | Side panel |
+| Card | `#2C2C30` | Cards and controls |
+| Off-white | `#EEE8DC` | Primary text |
+| Muted | `#A8A094` | Secondary text |
+| Wood | `#8B5E3C` | Borders and warm accents |
+| Gold | `#D4AF37` | Active tabs, primary buttons, and highlights |
 
-## Susunan lapisan
+## Layer stack
 
-<img src="images/concept_layers.png" alt="Lapisan karakter" width="100%">
+<img src="images/concept_layers.png" alt="Character layers" width="100%">
 
-Setiap lapisan adalah PNG transparan 1024×1024 yang sejajar. Urutan gambar dari belakang ke depan:
+Each layer is an aligned 1024×1024 transparent PNG. Draw order from back to front:
 
 `body` → `eyes` → `mouth` → `desk` → `keyboard` → `mouse` → `hand_keyboard` → `hand_mouse`
 
-| Lapisan | Varian | Gerakan |
+| Layer | Variants | Motion |
 |---|---|---|
-| `body` | 1 | Naik turun pelan saat bernapas |
-| `eyes` | terbuka, setengah, tertutup | Berkedip dan mengantuk |
-| `mouth` | 4 tingkat bukaan | Mengikuti volume mikrofon |
-| `sleep` | 1 | Menggantikan badan, mata, dan mulut |
-| `desk`, `keyboard` | 1 | Diam |
-| `mouse`, `hand_mouse` | 1 | Bergerak bersama mengikuti kursor |
-| `hand_keyboard` | diam, menekan | Menekan saat ada ketikan |
-| `finger_left`, `finger_right` | diam, menekan | Telunjuk untuk klik kiri, jari tengah untuk klik kanan |
-| `finger_a`, `finger_ws`, `finger_d` | diam, menekan | Jari manis untuk A, jari tengah untuk W/S, dan telunjuk untuk D |
-| `key_w_lit` sampai `key_d_lit` | 4 | Tombol WASD yang menyala saat ditekan |
-| `finger_space`, `key_space_lit` | 3 | Jempol dan tombol spasi |
-| `finger_shift`, `key_shift_lit` | 3 | Kelingking dan tombol Shift |
-| `mouse_left_lit`, `mouse_right_lit` | 2 | Tombol mouse yang menyala saat diklik |
+| `body` | 1 | Moves gently up and down while breathing |
+| `eyes` | open, half, closed | Blinking and drowsiness |
+| `mouth` | 4 opening levels | Follows microphone volume |
+| `sleep` | 1 | Replaces the body, eyes, and mouth |
+| `desk`, `keyboard` | 1 | Static |
+| `mouse`, `hand_mouse` | 1 | Move together with the pointer |
+| `hand_keyboard` | rest, pressed | Presses when typing |
+| `finger_left`, `finger_right` | rest, pressed | Index finger for left click, middle finger for right click |
+| `finger_a`, `finger_ws`, `finger_d` | rest, pressed | Ring finger for A, middle finger for W/S, and index finger for D |
+| `key_w_lit` to `key_d_lit` | 4 | WASD keys that light up when pressed |
+| `finger_space`, `key_space_lit` | 3 | Thumb and Space key |
+| `finger_shift`, `key_shift_lit` | 3 | Little finger and Shift key |
+| `mouse_left_lit`, `mouse_right_lit` | 2 | Mouse buttons that light up when clicked |
 
-Definisi lengkapnya ada di [`character.toml`](../assets/characters/fj/character.toml).
+The full definition lives in [`character.toml`](../assets/characters/fj/character.toml).
 
-## Antarmuka
+## Interface
 
-Jendela pengaturan memakai tema gelap yang senada dengan karakter. Navigasi ada di sisi kiri, dan setiap kelompok pengaturan ditaruh dalam kartu. Aksen emas menandai bagian yang sedang aktif.
+The settings window uses a dark theme that matches the character. Navigation sits on the left, and each group of settings is placed in a card. Gold marks whatever is currently active.
 
-<img src="images/ui_dasbor.png" alt="Jendela pengaturan" width="100%">
+<img src="images/ui_dashboard.png" alt="Settings window" width="100%">
 
 ---
 
-[Kembali ke README](../README.md)
+[Back to README](../README.md)

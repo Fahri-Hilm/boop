@@ -8,6 +8,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 
 use crate::config::HotkeyConfig;
+use crate::i18n::Language;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HotkeyAction {
@@ -38,12 +39,13 @@ impl HotkeyAction {
         Self::ALL.into_iter().find(|a| a.id() == id)
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Language) -> &'static str {
+        let s = lang.strings();
         match self {
-            HotkeyAction::ToggleOverlay => "Tampilkan/sembunyikan overlay",
-            HotkeyAction::ToggleClickThrough => "Alihkan tembus klik",
-            HotkeyAction::ToggleMicrophone => "Alihkan mikrofon",
-            HotkeyAction::CycleAnimation => "Ganti animasi",
+            HotkeyAction::ToggleOverlay => s.action_toggle_overlay,
+            HotkeyAction::ToggleClickThrough => s.action_toggle_click_through,
+            HotkeyAction::ToggleMicrophone => s.action_toggle_microphone,
+            HotkeyAction::CycleAnimation => s.action_cycle_animation,
         }
     }
 
@@ -84,14 +86,44 @@ pub enum HotkeyError {
     MissingModifier,
 }
 
+impl HotkeyError {
+    pub fn message(&self, lang: Language) -> String {
+        let s = lang.strings();
+        match self {
+            HotkeyError::Empty => s.hotkey_empty.into(),
+            HotkeyError::UnknownKey(k) => lang.unknown_key(k),
+            HotkeyError::MissingKey => s.hotkey_missing_key.into(),
+            HotkeyError::MultipleKeys => s.hotkey_multiple_keys.into(),
+            HotkeyError::MissingModifier => s.hotkey_missing_modifier.into(),
+        }
+    }
+}
+
 impl fmt::Display for HotkeyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message(Language::English))
+    }
+}
+
+/// A problem with a binding, localized when it is displayed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HotkeyIssue {
+    Invalid(HotkeyError),
+    Unsupported,
+    Conflict(HotkeyAction),
+    Taken(Hotkey, HotkeyAction),
+    InUse,
+}
+
+impl HotkeyIssue {
+    pub fn message(&self, lang: Language) -> String {
+        let s = lang.strings();
         match self {
-            HotkeyError::Empty => write!(f, "Hotkey kosong"),
-            HotkeyError::UnknownKey(k) => write!(f, "Tombol tidak dikenal: {k}"),
-            HotkeyError::MissingKey => write!(f, "Butuh satu tombol utama"),
-            HotkeyError::MultipleKeys => write!(f, "Hanya satu tombol utama yang diizinkan"),
-            HotkeyError::MissingModifier => write!(f, "Gunakan Ctrl, Alt, Shift, atau Win"),
+            HotkeyIssue::Invalid(e) => e.message(lang),
+            HotkeyIssue::Unsupported => s.hotkey_unsupported.into(),
+            HotkeyIssue::Conflict(other) => lang.hotkey_conflict(other.label(lang)),
+            HotkeyIssue::Taken(hk, other) => lang.hotkey_taken(hk, other.label(lang)),
+            HotkeyIssue::InUse => s.hotkey_in_use.into(),
         }
     }
 }
@@ -260,7 +292,7 @@ pub fn conflict_for(cfg: &HotkeyConfig, action: HotkeyAction, candidate: Hotkey)
 }
 
 /// Decide which bindings will be registered. The first occurrence of a duplicate wins.
-pub fn plan(cfg: &HotkeyConfig) -> (Vec<(HotkeyAction, Hotkey)>, Vec<(HotkeyAction, String)>) {
+pub fn plan(cfg: &HotkeyConfig) -> (Vec<(HotkeyAction, Hotkey)>, Vec<(HotkeyAction, HotkeyIssue)>) {
     let mut ok: Vec<(HotkeyAction, Hotkey)> = Vec::new();
     let mut errors = Vec::new();
     if !cfg.enabled {
@@ -274,12 +306,12 @@ pub fn plan(cfg: &HotkeyConfig) -> (Vec<(HotkeyAction, Hotkey)>, Vec<(HotkeyActi
         match Hotkey::parse(text) {
             Ok(hk) => {
                 if let Some((other, _)) = ok.iter().find(|(_, h)| *h == hk) {
-                    errors.push((action, format!("Bentrok dengan \"{}\"", other.label())));
+                    errors.push((action, HotkeyIssue::Conflict(*other)));
                 } else {
                     ok.push((action, hk));
                 }
             }
-            Err(e) => errors.push((action, e.to_string())),
+            Err(e) => errors.push((action, HotkeyIssue::Invalid(e))),
         }
     }
     (ok, errors)
@@ -288,7 +320,7 @@ pub fn plan(cfg: &HotkeyConfig) -> (Vec<(HotkeyAction, Hotkey)>, Vec<(HotkeyActi
 pub struct HotkeyManager {
     hwnd: HWND,
     registered: Vec<HotkeyAction>,
-    errors: Vec<(HotkeyAction, String)>,
+    errors: Vec<(HotkeyAction, HotkeyIssue)>,
 }
 
 impl HotkeyManager {
@@ -309,7 +341,7 @@ impl HotkeyManager {
                 self.registered.push(action);
             } else {
                 tracing::warn!("hotkey {} could not be registered", action.id());
-                errors.push((action, "Sudah dipakai aplikasi lain".into()));
+                errors.push((action, HotkeyIssue::InUse));
             }
         }
         self.errors = errors;
@@ -322,7 +354,7 @@ impl HotkeyManager {
         self.errors.clear();
     }
 
-    pub fn errors(&self) -> &[(HotkeyAction, String)] {
+    pub fn errors(&self) -> &[(HotkeyAction, HotkeyIssue)] {
         &self.errors
     }
 }
