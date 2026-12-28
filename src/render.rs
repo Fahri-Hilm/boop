@@ -50,9 +50,11 @@ enum Layer {
     KeyA,
     KeyS,
     KeyD,
+    MouseLeftLit,
+    MouseRightLit,
 }
 
-const LAYERS: [(Layer, &[u8]); 29] = [
+const LAYERS: [(Layer, &[u8]); 31] = [
     (Layer::Body, layer!("body")),
     (Layer::EyesOpen, layer!("eyes_open")),
     (Layer::EyesHalf, layer!("eyes_half")),
@@ -82,16 +84,18 @@ const LAYERS: [(Layer, &[u8]); 29] = [
     (Layer::KeyA, layer!("key_a_lit")),
     (Layer::KeyS, layer!("key_s_lit")),
     (Layer::KeyD, layer!("key_d_lit")),
+    (Layer::MouseLeftLit, layer!("mouse_left_lit")),
+    (Layer::MouseRightLit, layer!("mouse_right_lit")),
 ];
 
-/// Glow centres in canvas pixels, indexed by `Button`.
-const GLOW_AT: [(f32, f32); 6] = [
-    (734.0, 918.0),
-    (790.0, 932.0),
-    (356.0, 904.0),
-    (310.0, 904.0),
-    (356.0, 938.0),
-    (404.0, 904.0),
+/// Highlight sprite for each `Button`.
+const LIT: [Layer; 6] = [
+    Layer::MouseLeftLit,
+    Layer::MouseRightLit,
+    Layer::KeyW,
+    Layer::KeyA,
+    Layer::KeyS,
+    Layer::KeyD,
 ];
 
 pub fn mouse_range() -> f32 {
@@ -365,37 +369,6 @@ fn blit_faded(dst: &mut [u32], size: i32, s: &Sprite, ox: i32, oy: i32, alpha: u
     }
 }
 
-/// Soft additive glow with an expanding ring while the press is fresh.
-fn draw_glow(buf: &mut [u32], size: i32, cx: f32, cy: f32, radius: f32, strength: f32, color: [f32; 3]) {
-    let outer = radius * 1.5;
-    let ring = radius * (1.5 - 0.7 * strength);
-    let ring_w = (radius * 0.12).max(0.8);
-    let x0 = (cx - outer).floor().max(0.0) as i32;
-    let x1 = ((cx + outer).ceil() as i32).min(size);
-    let y0 = (cy - outer).floor().max(0.0) as i32;
-    let y1 = ((cy + outer).ceil() as i32).min(size);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-            let core = (1.0 - d / radius).max(0.0);
-            let halo = core * core * 0.85;
-            let edge = (1.0 - (d - ring).abs() / ring_w).max(0.0) * 0.55;
-            let k = ((halo + edge) * strength).min(1.0);
-            if k <= 0.004 {
-                continue;
-            }
-            let i = (y * size + x) as usize;
-            let p = buf[i];
-            let add = |sh: u32, c: f32| (((p >> sh) & 0xFF) as f32 + c * k).min(255.0) as u32;
-            let a = add(24, 255.0);
-            let r = add(16, color[0]).min(a);
-            let g = add(8, color[1]).min(a);
-            let b = add(0, color[2]).min(a);
-            buf[i] = (a << 24) | (r << 16) | (g << 8) | b;
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frame {
     pub pose: Pose,
@@ -512,6 +485,19 @@ impl Renderer {
         draw(Layer::Desk, 0, 0);
         draw(Layer::Keyboard, 0, 0);
         draw(Layer::Mouse, r.mx, r.my);
+        let lit = |b: Button| {
+            let g = r.glow[b as usize].min(GLOW_STEPS) as u32;
+            (g * 255 * 8 / (GLOW_STEPS as u32 * 5)).min(255)
+        };
+        for b in Button::ALL {
+            let a = lit(b);
+            if a > 0 {
+                let mouse = b.bit() & Button::MOUSE_MASK != 0;
+                let (ox, oy) = if mouse { (r.mx, r.my) } else { (0, 0) };
+                blit_faded(buf, size, &sprites[LIT[b as usize] as usize], ox, oy, a);
+            }
+        }
+        let mut draw = |l: Layer, x: i32, y: i32| blit(buf, size, &sprites[l as usize], x, y);
         draw(if r.key_pressed { Layer::HandKeyboardPress } else { Layer::HandKeyboard }, 0, 0);
         let on = |mask: u8| r.buttons & mask != 0;
         let pick = |down: bool, rest: Layer, press: Layer| if down { press } else { rest };
@@ -526,35 +512,6 @@ impl Renderer {
         draw(pick(on(Button::MouseLeft.bit()), Layer::FingerLeft, Layer::FingerLeftPress), r.mx, r.my);
         draw(pick(on(Button::MouseRight.bit()), Layer::FingerRight, Layer::FingerRightPress), r.mx, r.my);
 
-        let k = size as f32 / CANVAS;
-        for b in Button::ALL {
-            let g = r.glow[b as usize];
-            if g == 0 {
-                continue;
-            }
-            let strength = g.min(GLOW_STEPS) as f32 / GLOW_STEPS as f32;
-            let (gx, gy) = GLOW_AT[b as usize];
-            let mouse = b.bit() & Button::MOUSE_MASK != 0;
-            let (ox, oy) = if mouse { (r.mx as f32, r.my as f32) } else { (0.0, 0.0) };
-            let color = match b {
-                Button::MouseLeft => [255.0, 196.0, 70.0],
-                Button::MouseRight => [90.0, 190.0, 255.0],
-                _ => [255.0, 190.0, 60.0],
-            };
-            let radius = (if mouse { 46.0 } else { 40.0 }) * k;
-            draw_glow(&mut self.buffer, size, gx * k + ox, gy * k + oy, radius.max(4.0), strength, color);
-            let cap = match b {
-                Button::W => Some(Layer::KeyW),
-                Button::A => Some(Layer::KeyA),
-                Button::S => Some(Layer::KeyS),
-                Button::D => Some(Layer::KeyD),
-                _ => None,
-            };
-            if let Some(cap) = cap {
-                let alpha = ((strength * 1.6).min(1.0) * 255.0) as u32;
-                blit_faded(&mut self.buffer, size, &self.sprites[cap as usize], 0, 0, alpha);
-            }
-        }
 
         if r.mic_indicator {
             draw_indicator(&mut self.buffer, size);

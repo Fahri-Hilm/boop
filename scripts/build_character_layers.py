@@ -389,25 +389,52 @@ hand_keyboard_press = Image.fromarray(hk[py, XX].astype(np.uint8), "RGBA")
 from PIL import ImageFont
 
 try:
-    key_font = ImageFont.truetype("segoeuib.ttf", 22 * 4)
+    key_font = ImageFont.truetype("segoeuib.ttf", 17 * 4)
 except OSError:
     key_font = ImageFont.load_default()
 
-# Lit keycaps appear only while a key is held, beside the finger pressing it.
-WASD = {"w": (356, 904), "a": (310, 904), "s": (356, 938), "d": (404, 904)}
+# A compact WASD cluster in the standard layout, sitting on the keyboard
+# right beside the hand and following the keyboard's perspective.
+KEY_W, KEY_H = 34, 24
+WASD = {"w": (492, 862), "a": (452, 890), "s": (490, 890), "d": (528, 890)}
 
 
-def keycap(letter, cx, cy):
+def keycap(letter, cx, cy, lit):
     im, d, s = painter()
-    hw, hh = 18, 15
-    box = [(cx - hw) * s, (cy - hh) * s, (cx + hw) * s, (cy + hh) * s]
-    d.rounded_rectangle(box, radius=5 * s, fill=(255, 210, 84, 255), outline=(255, 248, 210, 255), width=2 * s)
-    d.text((cx * s, cy * s), letter.upper(), font=key_font, fill=(70, 44, 10, 255), anchor="mm")
+    hw, hh = KEY_W / 2, KEY_H / 2
+    skew = (cx - 410) * 0.06
+
+    def shape(dy=0.0, inset=0.0):
+        pts = [(cx - hw + skew + inset, cy - hh + dy + inset), (cx + hw + skew - inset, cy - hh + dy + inset),
+               (cx + hw - inset, cy + hh + dy - inset), (cx - hw + inset, cy + hh + dy - inset)]
+        return [(x * s, y * s) for x, y in pts]
+
+    top = (246, 196, 72, 255) if lit else (74, 72, 76, 255)
+    side = (176, 120, 30, 255) if lit else (34, 34, 38, 255)
+    ink = (58, 36, 12, 255) if lit else (214, 178, 86, 255)
+    d.polygon(shape(4), fill=side, outline=(22, 20, 22, 255), width=int(1.5 * s))
+    d.polygon(shape(), fill=top, outline=(22, 20, 22, 255), width=int(1.5 * s))
+    d.polygon(shape(-1, 3), fill=(255, 222, 120, 255) if lit else (88, 86, 90, 255))
+    d.text(((cx + skew / 2) * s, (cy - 1) * s), letter.upper(), font=key_font, fill=ink, anchor="mm")
     return finish(im)
 
 
 for k, (cx, cy) in WASD.items():
-    fingers[f"key_{k}_lit"] = keycap(k, cx, cy)
+    keyboard.alpha_composite(keycap(k, cx, cy, False))
+    fingers[f"key_{k}_lit"] = keycap(k, cx, cy, True)
+
+# ---------------------------------------------------------------- mouse button highlights
+def mouse_button(left, color):
+    side = (XX < 757) if left else (XX > 759)
+    area = ellipse((697, 815, 809, 955)) * side * np.clip((935 - YY) / 20, 0, 1) * np.clip((YY - 850) / 20, 0, 1)
+    shade = np.clip((YY - 860) / 60, 0.35, 1)[..., None]
+    rgb = np.zeros((N, N, 3), np.float32) + np.array(color, np.float32)
+    rgb = rgb * (0.75 + 0.25 * shade)
+    return rgba(rgb, blur(area, 0.8) * 0.85)
+
+
+fingers["mouse_left_lit"] = mouse_button(True, (255, 196, 70))
+fingers["mouse_right_lit"] = mouse_button(False, (96, 190, 255))
 
 layers = {
     "body": rgba(body_rgb, body_a),
